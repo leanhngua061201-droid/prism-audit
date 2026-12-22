@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build & standalone binary outputs (published via GitHub Releases)
+build/
+dist/
+*.exe
+*.blob
+
+# Logs & local environment
+*.log
+npm-debug.log*
+.env
+.env.*
+
+# Editor & OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

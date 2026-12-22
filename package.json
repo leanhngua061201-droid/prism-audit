@@ -1,0 +1,41 @@
+{
+  "name": "prism-audit",
+  "version": "1.2.0",
+  "license": "MIT",
+  "homepage": "https://github.com/leanhngua061201-droid/prism-audit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leanhngua061201-droid/prism-audit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/leanhngua061201-droid/prism-audit/issues"
+  },
+  "description": "PrismAudit (棱镜验真) — Clean-room forensic auditor for LLM & Image-Generation API relays with pure-TS C2PA 2.2 cryptographic verification",
+  "keywords": [
+    "llm",
+    "api-relay",
+    "forensics",
+    "c2pa",
+    "image-forensics",
+    "content-credentials",
+    "benchmark",
+    "typescript",
+    "node-sea"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "build/prism-audit.cjs",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "bundle": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node24 --external:node:sea --outfile=build/prism-audit.cjs",
+    "dev": "npm run bundle && node build/prism-audit.cjs",
+    "test": "esbuild tests/prism.test.ts --bundle --platform=node --format=cjs --target=node24 --external:node:sea --outfile=build/prism.test.cjs && node --test build/prism.test.cjs",
+    "pack:exe": "node build-tools/pack-exe.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

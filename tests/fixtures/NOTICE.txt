@@ -1,0 +1,9 @@
+Test Fixtures Attribution
+=========================
+
+- `c2pa_test_ca.jpg`:
+  Public C2PA multi-segment JPEG XT (APP11) test fixture (`CA.jpg`) from
+  `contentauth/c2pa-rs` (https://github.com/contentauth/c2pa-rs), dual-licensed
+  under Apache-2.0 OR MIT. Used exclusively for offline unit testing of JUMBF
+  reassembly, COSE_Sign1 verification, file-hash tampering detection, and
+  untrusted test-CA root rejection.

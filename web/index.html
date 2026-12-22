@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棱镜验真 · PrismAudit</title>
+  <link rel="icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/theme.css" />
+  <!--PRISM_BOOT_TOKEN-->
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Cobalt Silk Control Rail -->
+    <aside class="cobalt-rail">
+      <svg class="silk-bg" viewBox="0 0 420 900" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="silkGradA" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.34" />
+            <stop offset="50%" stop-color="#1D4ED8" stop-opacity="0.16" />
+            <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.04" />
+          </linearGradient>
+          <linearGradient id="silkGradB" x1="100%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#93C5FD" stop-opacity="0.24" />
+            <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d="M-40,140 C110,90 210,280 450,210 L450,360 C230,430 100,260 -40,320 Z" fill="url(#silkGradA)" />
+        <path d="M-30,490 C140,420 260,610 450,510 L450,690 C250,760 120,580 -30,660 Z" fill="url(#silkGradB)" />
+        <path d="M-20,760 C130,710 270,840 440,780 L440,920 L-20,920 Z" fill="url(#silkGradA)" opacity="0.65" />
+      </svg>
+
+      <div class="rail-inner">
+        <header class="brand-header">
+          <div class="prism-emblem" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="32" height="32">
+              <polygon points="18,3 33,30 3,30" fill="none" stroke="#93C5FD" stroke-width="2.2" stroke-linejoin="round" />
+              <polygon points="18,10 27,26 9,26" fill="rgba(96,165,250,0.28)" stroke="#DBEAFE" stroke-width="1.3" />
+              <line x1="18" y1="3" x2="18" y2="30" stroke="#60A5FA" stroke-width="1" stroke-dasharray="2 2" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">棱镜验真</h1>
+            <p class="brand-sub">PRISMAUDIT · CLEAN-ROOM FORENSICS</p>
+          </div>
+          <span class="ver-pill" id="appVerPill">v1.2.0</span>
+        </header>
+
+        <section class="rail-form">
+          <div class="field-group">
+            <label for="inpBaseUrl">接口地址 Base URL</label>
+            <input id="inpBaseUrl" type="text" placeholder="https://api.example.com/v1" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label for="inpApiKey">API Key</label>
+              <span class="ram-badge">仅存内存 · 零落盘</span>
+            </div>
+            <div class="key-wrap">
+              <input id="inpApiKey" type="password" placeholder="sk-... / AIza..." autocomplete="off" spellcheck="false" />
+              <button type="button" class="icon-mini" id="btnToggleKey" title="显示或隐藏密钥">👁</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-group flex-2">
+              <div class="label-row">
+                <label for="inpModel">声明模型</label>
+                <button type="button" class="link-mini" id="btnFetchModels">拉取列表</button>
+              </div>
+              <input id="inpModel" type="text" list="modelCatalogList" placeholder="claude-sonnet-4-6 / gpt-5.4" autocomplete="off" />
+              <datalist id="modelCatalogList"></datalist>
+            </div>
+            <div class="field-group flex-1">
+              <label for="selDialect">协议方言</label>
+              <select id="selDialect">
+                <option value="auto">自动识别</option>
+                <option value="openai-chat">OpenAI Chat</option>
+                <option value="openai-responses">Responses</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="gemini">Gemini</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="depth-box">
+            <div class="depth-tabs" role="group" aria-label="审计深度">
+              <button type="button" class="depth-btn active" data-depth="quick">快检 6 项</button>
+              <button type="button" class="depth-btn" data-depth="deep">全维深测 10 项</button>
+            </div>
+            <div class="ctx-tier-row hidden" id="ctxTierRow">
+              <span class="ctx-label">长文档位:</span>
+              <label class="tier-chip"><input type="checkbox" value="32000" checked />32K</label>
+              <label class="tier-chip"><input type="checkbox" value="64000" />64K</label>
+              <label class="tier-chip"><input type="checkbox" value="96000" />96K</label>
+              <label class="tier-chip"><input type="checkbox" value="128000" />128K</label>
+            </div>
+            <div class="budget-line">
+              <span>预估消耗</span>
+              <strong id="budgetReadout">~7K – 12K tokens</strong>
+            </div>
+          </div>
+
+          <div class="action-stack">
+            <button type="button" class="btn-primary" id="btnStartAudit">开始全维验真</button>
+            <button type="button" class="btn-danger hidden" id="btnAbortAudit">中止取证</button>
+          </div>
+        </section>
+
+        <!-- Compact Dual-Track Telemetry Card on Left Rail -->
+        <section class="rail-score-card" id="railScoreCard">
+          <div class="score-dual">
+            <div class="grade-orb" id="railGradeOrb">—</div>
+            <div class="score-meta">
+              <div class="score-line">
+                <span>真伪信任分</span>
+                <strong id="railTrustScore">--</strong>
+              </div>
+              <div class="score-line">
+                <span>干活适配度</span>
+                <strong id="railUsabilityScore">--</strong>
+              </div>
+              <div class="score-origin" id="railOrigin">等待启动取证...</div>
+            </div>
+          </div>
+          <div class="rail-tools">
+            <button type="button" class="btn-ghost" id="btnPinBaseline" disabled>存入基线库</button>
+            <button type="button" class="btn-ghost" id="btnExportMenu" disabled>导出脱敏报告</button>
+          </div>
+        </section>
+
+        <footer class="rail-foot">
+          <span id="liveStatusText">本地 127.0.0.1 隔离监听</span>
+          <span id="simLabBadge" class="sim-pill hidden">SIM LAB</span>
+        </footer>
+      </div>
+    </aside>
+
+    <!-- Right Porcelain Workspace -->
+    <main class="workspace">
+      <nav class="top-bar">
+        <div class="nav-tabs" role="tablist">
+          <button type="button" class="nav-tab active" data-tab="audit">全维取证</button>
+          <button type="button" class="nav-tab" data-tab="image">出图验真</button>
+          <button type="button" class="nav-tab" data-tab="arena">多站横评与 DNA</button>
+          <button type="button" class="nav-tab" data-tab="baseline">官方基线库</button>
+          <button type="button" class="nav-tab" data-tab="probe">专项精测台</button>
+        </div>
+        <div class="top-controls">
+          <span class="progress-chip hidden" id="topProgressChip">准备中...</span>
+          <button type="button" class="btn-icon" id="btnThemeToggle" title="切换浅色/深色主题">◐</button>
+          <button type="button" class="btn-icon" id="btnShutdown" title="安全退出本地服务">⏻</button>
+        </div>
+      </nav>
+
+      <!-- TAB 1: Single Full Forensic Audit -->
+      <section class="tab-view active" id="tab-audit">
+        <div class="verdict-strip" id="verdictStrip">
+          <div class="verdict-left">
+            <span class="verdict-badge grade-idle" id="verdictBadge">READY</span>
+            <div>
+              <h2 class="verdict-headline" id="verdictHeadline">填写左侧端点参数后点击「开始全维验真」</h2>
+              <p class="verdict-sub" id="verdictSub">双轨裁定：真伪信任等级（硬伪造一票否决）与干活适配度完全分离</p>
+            </div>
+          </div>
+          <div class="verdict-export-inline hidden" id="exportBar">
+            <button type="button" class="chip-btn" id="btnExpMd">Markdown</button>
+            <button type="button" class="chip-btn" id="btnExpJson">JSON</button>
+            <button type="button" class="chip-btn primary-chip" id="btnExpPng">高清 PNG</button>
+          </div>
+        </div>
+
+        <div class="audit-grid">
+          <!-- Hairline Check List -->
+          <div class="checks-panel">
+            <div class="panel-head">
+              <h3>取证探针清单</h3>
+              <span class="muted-tag" id="checksCounter">0 / 6</span>
+            </div>
+            <div class="checks-list" id="checksList"></div>
+          </div>
+
+          <!-- Cobalt Radar + Micro KPIs -->
+          <div class="radar-panel">
+            <div class="panel-head">
+              <h3>六维钴蓝光学雷达</h3>
+              <span class="muted-tag" id="usabilityTag">适配度待测</span>
+            </div>
+            <div class="radar-stage">
+              <svg id="cobaltRadarSvg" viewBox="0 0 360 320" width="100%" height="288" aria-label="六维光学雷达图"></svg>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-tile">
+                <span class="kpi-label">中文 / 代码斜率</span>
+                <strong class="kpi-val" id="kpiSlope">--</strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">中位 TTFT / TPS</span>
+                <strong class="kpi-val" id="kpiSpeed">--</strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">思考伸缩 / 缓存</span>
+                <strong class="kpi-val" id="kpiEffortCache">--</strong>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-label">实耗 Tokens / 耗时</span>
+                <strong class="kpi-val" id="kpiCost">--</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Image-Generation Relay Forensics & Quality Center (v1.2) -->
+      <section class="tab-view" id="tab-image">
+        <div class="subview-head">
+          <div>
+            <h2>出图验真与渠道质检台 · v1.2</h2>
+            <p class="muted-desc">覆盖日常干活直出验真、整目录 0 成本批量离线扫雷、多渠道匿名卷帘盲测与长期信誉档案（有效成图成本 = 单价 ÷ 可用率）</p>
+          </div>
+          <div class="submode-pills" role="group" aria-label="出图质检子视图">
+            <button type="button" class="subpill active" data-img-sub="single">单图 / 干活直出</button>
+            <button type="button" class="subpill" data-img-sub="batch">批量离线扫雷</button>
+            <button type="button" class="subpill" data-img-sub="blind">匿名盲测卷帘</button>
+            <button type="button" class="subpill" data-img-sub="dossier">渠道信誉档案</button>
+          </div>
+        </div>
+
+        <!-- SUB 1: Single Probe / Real-Work Custom Prompt + Quick Offline Drop -->
+        <div class="img-subview active" id="imgSub-single">
+          <div class="img-options-bar">
+            <div class="img-opts-left">
+              <select id="selImgRunMode" class="mini-select">
+                <option value="probe">极省探针模式 (1 图 = I1+I2+I3+I5)</option>
+                <option value="work">日常干活提示词直出 (同步验真)</option>
+              </select>
+              <select id="selImageDialect" class="mini-select">
+                <option value="auto">协议：自动</option>
+                <option value="openai-images">OpenAI Images</option>
+                <option value="gemini-image">Gemini Image</option>
+              </select>
+              <label class="inline-ctrl">渠道名 <input type="text" id="inpImgChannelLabel" placeholder="如 中转渠道A" style="width:105px" /></label>
+              <label class="inline-ctrl">单价 ¥ <input type="number" id="inpImgUnitPrice" step="0.01" min="0" placeholder="0.30" style="width:66px" /></label>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="chip-btn primary-chip" id="btnStartImageAudit">启动出图验真</button>
+              <button type="button" class="chip-btn hidden" id="btnImgExpMd">导出 MD</button>
+              <button type="button" class="chip-btn hidden" id="btnImgExpJson">导出 JSON</button>
+            </div>
+          </div>
+
+          <div class="img-options-bar" id="imgProbeExtrasBar">
+            <div class="img-opts-left">
+              <span class="muted-tag" id="imgCostPill">极省：1 次上游请求（1 张原图 = I1+I2+I3+I5）</span>
+              <label class="inline-check"><input type="checkbox" id="chkImgQuality" /> + I4 参数响应观测 (low vs high, +1 请求)</label>
+              <label class="inline-check"><input type="checkbox" id="chkImgEdit" /> + I6 1024×1024 局部编辑掩码 (+1 edits 请求)</label>
+            </div>
+            <div class="offline-drop" id="dropLocalImage" tabindex="0">
+              <span>📂 拖放单张原图离线验 C2PA（0 外网）</span>
+              <input type="file" id="inpLocalImage" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            </div>
+          </div>
+
+          <div class="img-work-box hidden" id="imgWorkPromptBox">
+            <textarea id="inpWorkPrompt" rows="2" placeholder="输入你平时真实要画的工作提示词（如电商产品图/海报/角色设定）——出图后原图可直接无损保存干活，后台同步完成 C2PA + 完整性验真..."></textarea>
+            <div class="img-opts-left">
+              <select id="selWorkQuality" class="mini-select">
+                <option value="low">画质：low</option>
+                <option value="medium">画质：medium</option>
+                <option value="high">画质：high</option>
+              </select>
+              <select id="selWorkSize" class="mini-select">
+                <option value="1024x1024">尺寸：1024×1024</option>
+                <option value="1024x1536">尺寸：1024×1536</option>
+                <option value="1536x1024">尺寸：1536×1024</option>
+              </select>
+              <select id="selWorkBg" class="mini-select">
+                <option value="opaque">背景：正常不透明</option>
+                <option value="transparent">背景：透明 RGBA</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="verdict-strip hidden" id="imgVerdictStrip">
+            <div class="verdict-left">
+              <span class="verdict-badge grade-idle" id="imgVerdictBadge">—</span>
+              <div>
+                <h2 class="verdict-headline" id="imgVerdictHeadline">等待启动出图验真或拖入本地原图</h2>
+                <p class="verdict-sub" id="imgVerdictSub"></p>
+              </div>
+            </div>
+            <div class="head-actions">
+              <span class="muted-tag" id="imgAccountingTag"></span>
+              <button type="button" class="chip-btn hidden" id="btnMarkUsable">✅ 可用并入档</button>
+              <button type="button" class="chip-btn hidden" id="btnMarkWaste">❌ 废片并入档</button>
+            </div>
+          </div>
+
+          <div class="img-forensic-grid">
+            <div class="card-panel">
+              <div class="panel-head">
+                <h3>原图预览、多图切换与 C2PA 证书链</h3>
+                <div class="head-actions">
+                  <div id="imgAssetTabs" class="asset-tabs"></div>
+                  <button type="button" class="chip-btn hidden" id="btnDownloadRawImage">下载无损原图</button>
+                </div>
+              </div>
+              <div class="checker-stage" id="imgPreviewStage">
+                <p class="muted-desc">启动在线验真或拖入本地原图后，此处以棋盘格底透视真实 Alpha 通道（绝不经 Canvas 重编码）</p>
+              </div>
+              <div class="img-meta-pills" id="imgMetaPills"></div>
+              <div class="cert-list" id="imgCertList"></div>
+            </div>
+
+            <div class="card-panel">
+              <div class="panel-head">
+                <h3>出图取证探针结果（点击查看证据链）</h3>
+                <span class="muted-tag" id="imgSpecificityTag">单次交付定性</span>
+              </div>
+              <div class="checks-list" id="imgChecksList">
+                <p class="muted-desc" style="padding:12px 4px">在左侧填写绘图 Base URL / Key / 模型后点击上方「启动出图验真」，或切换「日常干活提示词直出」直接把工作图拿去验真。</p>
+              </div>
+              <div class="scope-note hidden" id="imgScopeNote"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB 2: Folder / Multi-File Batch Offline C2PA Scanner -->
+        <div class="img-subview" id="imgSub-batch">
+          <div class="img-options-bar">
+            <div class="img-opts-left">
+              <label class="inline-ctrl">归档渠道名 <input type="text" id="inpBatchChannel" placeholder="如 日常出图渠道" style="width:120px" /></label>
+              <label class="inline-ctrl">均价 ¥ <input type="number" id="inpBatchPrice" step="0.01" min="0" placeholder="0.30" style="width:66px" /></label>
+              <button type="button" class="chip-btn primary-chip" id="btnPickBatchFiles">选择多张原图</button>
+              <button type="button" class="chip-btn" id="btnPickBatchFolder">扫描整个文件夹</button>
+              <input type="file" id="inpBatchFiles" multiple accept="image/png,image/jpeg,image/webp" class="hidden" />
+              <input type="file" id="inpBatchFolder" webkitdirectory directory multiple class="hidden" />
+            </div>
+            <div class="head-actions">
+              <button type="button" class="chip-btn hidden" id="btnBatchArchive">一键写入信誉档案</button>
+              <button type="button" class="chip-btn hidden" id="btnBatchCsv">导出 CSV</button>
+              <button type="button" class="chip-btn hidden" id="btnBatchJson">导出 JSON</button>
+            </div>
+          </div>
+
+          <div class="batch-drop-zone" id="batchDropZone">
+            📂 将过去几天干活攒下的多张原图直接拖到这里（100% 本地纯离线扫描 · 0 外网 · 自动 SHA-256 去重与官方凭证覆盖率统计）
+          </div>
+
+          <div class="batch-kpis hidden" id="batchKpiGrid"></div>
+
+          <div class="card-panel" style="flex:1;min-height:240px">
+            <div class="panel-head">
+              <h3>批量扫描明细（无凭证仅标「证据不足」，绝不误判假图）</h3>
+              <span class="muted-tag" id="batchStatusTag">就绪</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table" id="batchResultTable"></table>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB 3: Shuffled Multi-Channel Blind Compare + Split Curtain Zoom -->
+        <div class="img-subview" id="imgSub-blind">
+          <div class="img-options-bar">
+            <div class="img-opts-left" style="flex:1">
+              <input type="text" id="inpBlindPrompt" class="blind-prompt-inp" placeholder="输入真实干活盲测提示词（或点下方快捷盲测模板一键填入）" />
+              <select id="selBlindSize" class="mini-select">
+                <option value="1024x1024">1024×1024</option>
+                <option value="1024x1536">1024×1536</option>
+              </select>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="chip-btn" id="btnAddBlindCand">+ 加对比槽</button>
+              <button type="button" class="chip-btn primary-chip" id="btnRunBlindTest">启动匿名盲测</button>
+            </div>
+          </div>
+
+          <div class="img-opts-left" id="blindPresetBar" style="padding:0 2px">
+            <span class="muted-tag">快捷盲测题:</span>
+            <button type="button" class="chip-btn blind-preset" data-preset="poster">📝 高密中文微字海报</button>
+            <button type="button" class="chip-btn blind-preset" data-preset="count">🔢 多物体精确计数布局</button>
+            <button type="button" class="chip-btn blind-preset" data-preset="glass">🧊 玻璃折射与微距材质</button>
+          </div>
+
+          <div class="arena-candidates" id="blindCandidatesWrap"></div>
+
+          <div class="blind-stage hidden" id="blindResultStage">
+            <div class="card-panel">
+              <div class="panel-head">
+                <h3>匿名盲评结果（已随机洗牌隐藏来源，请先客观打标再揭晓底牌）</h3>
+                <div class="head-actions">
+                  <button type="button" class="chip-btn primary-chip" id="btnRevealBlind">揭晓底牌并写入信誉档案</button>
+                </div>
+              </div>
+              <div class="blind-cards-grid" id="blindCardsGrid"></div>
+            </div>
+
+            <div class="card-panel">
+              <div class="panel-head">
+                <h3>左右滑动卷帘 · 同步 1× / 2× 放大对比</h3>
+                <div class="head-actions">
+                  <select id="selCurtainLeft" class="mini-select"></select>
+                  <span style="font-size:12px">vs</span>
+                  <select id="selCurtainRight" class="mini-select"></select>
+                  <button type="button" class="chip-btn" id="btnCurtainZoom">缩放: 1×</button>
+                </div>
+              </div>
+              <div class="curtain-wrap" id="curtainWrap">
+                <div class="curtain-box" id="curtainBox">
+                  <img id="curtainImgRight" alt="右侧对照" />
+                  <div class="curtain-clip" id="curtainClip">
+                    <img id="curtainImgLeft" alt="左侧对照" />
+                  </div>
+                  <div class="curtain-divider" id="curtainDivider"></div>
+                </div>
+                <input type="range" id="curtainSlider" min="0" max="100" value="50" class="curtain-range" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUB 4: Long-Term Relay Reputation Dossier & Effective Cost per Usable Image -->
+        <div class="img-subview" id="imgSub-dossier">
+          <div class="img-options-bar">
+            <div class="img-opts-left">
+              <span class="muted-tag">仅本地存储脱敏统计与 SHA-256 哈希，绝不落盘 API Key 与原图</span>
+            </div>
+            <div class="head-actions">
+              <button type="button" class="chip-btn" id="btnImportDossier">导入档案 JSON</button>
+              <button type="button" class="chip-btn" id="btnExportDossierJson">导出档案 JSON</button>
+              <button type="button" class="chip-btn" id="btnExportDossierCsv">导出排行 CSV</button>
+              <button type="button" class="chip-btn" id="btnClearDossier" style="color:var(--bad-fg)">清空档案</button>
+              <input type="file" id="inpImportDossier" accept=".json" class="hidden" />
+            </div>
+          </div>
+          <div class="dossier-cards" id="dossierCardsGrid"></div>
+          <div class="card-panel" style="flex:1">
+            <div class="panel-head">
+              <h3>有效成图成本排行榜（单价 ÷ 可用率，便宜但废片多反而更贵）</h3>
+              <span class="muted-tag" id="dossierTotalTag">0 条历史记录</span>
+            </div>
+            <div class="table-scroll">
+              <table class="clean-table" id="dossierRankTable"></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Multi-Site Arena & Hellinger DNA Matrix -->
+      <section class="tab-view" id="tab-arena">
+        <div class="subview-head">
+          <div>
+            <h2>多站同种子并行横评与 Hellinger DNA 矩阵</h2>
+            <p class="muted-desc">以相同随机种子并行取证 2–5 个站点，通过真实 top_logprobs / 多轮偏好分布计算 Hellinger 相似度与 JSD 散度（绝无离线假库）</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="chip-btn" id="btnAddCandidate">+ 添加渠道</button>
+            <button type="button" class="chip-btn primary-chip" id="btnRunArena">启动并行横评</button>
+            <button type="button" class="chip-btn hidden" id="btnArenaExportPng">导出横评 PNG</button>
+          </div>
+        </div>
+        <div class="arena-candidates" id="arenaCandidates"></div>
+        <div class="arena-results hidden" id="arenaResults">
+          <div class="arena-split">
+            <div class="card-panel">
+              <h3>渠道核心指标横评</h3>
+              <div class="table-scroll">
+                <table class="clean-table" id="arenaScoreTable"></table>
+              </div>
+            </div>
+            <div class="card-panel">
+              <h3>同源 DNA 矩阵（Hellinger ≥72% 同源 · &lt;48% 异源）</h3>
+              <div id="dnaMatrixContainer" class="dna-matrix"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Official Baseline Library -->
+      <section class="tab-view" id="tab-baseline">
+        <div class="subview-head">
+          <div>
+            <h2>官方基线库（纯脱敏统计指纹）</h2>
+            <p class="muted-desc">仅记录词表压缩斜率、流式速度与低熵偏好直方图，严禁存储接口地址与 API Key；支持跨机导出/导入 .prism-baseline.json</p>
+          </div>
+          <div class="head-actions">
+            <button type="button" class="chip-btn" id="btnImportBaseline">导入 JSON</button>
+            <button type="button" class="chip-btn" id="btnExportBaselines">导出全部基线</button>
+            <input type="file" id="inpImportFile" accept=".json" class="hidden" />
+          </div>
+        </div>
+        <div id="baselineDiffBanner" class="diff-banner hidden"></div>
+        <div id="baselineList" class="baseline-grid"></div>
+      </section>
+
+      <!-- TAB 4: Single Probe Precision Lab -->
+      <section class="tab-view" id="tab-probe">
+        <div class="subview-head">
+          <div>
+            <h2>专项精测台（单项按需复核）</h2>
+            <p class="muted-desc">使用左侧配置好的目标端点，单独触发任意 1 项原创探针并调节细粒度参数（低耗快速复查）</p>
+          </div>
+          <div class="head-actions">
+            <label class="inline-ctrl">
+              缓存轮次
+              <input type="number" id="inpProbeCacheRounds" min="4" max="8" value="5" />
+            </label>
+            <button type="button" class="chip-btn primary-chip" id="btnRunSingleProbe">运行所选探针</button>
+          </div>
+        </div>
+        <div class="probe-picker" id="probePicker"></div>
+        <div class="probe-output card-panel" id="probeOutput">
+          <p class="muted-desc">点击上方任意一项探针卡片并运行，将在此呈现完整证据链、原始指标与图像预览。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Forensic Evidence Slide-over Drawer -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop">
+    <aside class="evidence-drawer" role="dialog" aria-label="探针取证详情">
+      <div class="drawer-head">
+        <div>
+          <span class="drawer-slug" id="drawerSlug"></span>
+          <h3 id="drawerTitle">取证详情</h3>
+        </div>
+        <button type="button" class="btn-icon" id="btnCloseDrawer">✕</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <script src="/report-export.js"></script>
+  <script src="/studio.js"></script>
+  <script src="/image-studio.js"></script>
+</body>
+</html>
