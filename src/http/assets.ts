@@ -26,6 +26,7 @@ export interface StaticAssetPayload {
 const MIME_MAP: Record<string, string> = {
   'index.html': 'text/html; charset=utf-8',
   'theme.css': 'text/css; charset=utf-8',
+  'i18n.js': 'application/javascript; charset=utf-8',
   'studio.js': 'application/javascript; charset=utf-8',
   'image-studio.js': 'application/javascript; charset=utf-8',
   'report-export.js': 'application/javascript; charset=utf-8',

@@ -1,6 +1,12 @@
 (function () {
   const TOKEN = window.__PRISM_TOKEN__ || '';
   const BASELINE_STORAGE_KEY = 'prism_audit_baselines_v1';
+  const I18N = window.PrismI18n || {
+    t: (zh) => zh,
+    isEn: () => false,
+    checkTitle: (_s, f) => f,
+    radarLabel: (k) => k,
+  };
 
   const state = {
     depth: 'quick',
@@ -66,12 +72,12 @@
     const cy = 160;
     const R = 108;
     const axes = [
-      { key: 'protocol', label: '协议验签' },
-      { key: 'tokenizer', label: '词表坐标' },
-      { key: 'reasoning', label: '动态推理' },
-      { key: 'effort', label: '思考弹性' },
-      { key: 'context', label: '长文账本' },
-      { key: 'telemetry', label: '混流遥测' },
+      { key: 'protocol', label: I18N.radarLabel('protocol') },
+      { key: 'tokenizer', label: I18N.radarLabel('tokenizer') },
+      { key: 'reasoning', label: I18N.radarLabel('reasoning') },
+      { key: 'effort', label: I18N.radarLabel('effort') },
+      { key: 'context', label: I18N.radarLabel('context') },
+      { key: 'telemetry', label: I18N.radarLabel('telemetry') },
     ];
 
     const pointAt = (idx, pct) => {
@@ -144,14 +150,15 @@
         const meta = state.metaChecks.find((m) => m.slug === slug) || { slug, title: slug };
         const rec = state.liveChecks.get(slug);
         const status = rec ? rec.outcome : 'idle';
-        const summary = rec ? rec.summary : '待执行';
+        const summary = rec ? rec.summary : I18N.t('待执行', 'Pending');
         const scoreTxt = rec && typeof rec.score === 'number' ? String(rec.score) : '--';
-        const vetoHtml = status === 'veto' ? '<span class="veto-pill">硬否决</span>' : '';
+        const vetoHtml = status === 'veto' ? `<span class="veto-pill">${I18N.t('硬否决', 'HARD VETO')}</span>` : '';
+        const dispTitle = I18N.checkTitle(slug, meta.title);
         return `
           <div class="check-row" data-slug="${escapeHtml(slug)}">
             <span class="status-dot ${escapeHtml(status)}"></span>
             <div class="check-info">
-              <div class="check-title">${escapeHtml(meta.title)} ${vetoHtml}</div>
+              <div class="check-title">${escapeHtml(dispTitle)} ${vetoHtml}</div>
               <div class="check-summary">${escapeHtml(summary)}</div>
             </div>
             <span class="check-score ${escapeHtml(status)}">${escapeHtml(scoreTxt)}</span>
@@ -458,16 +465,16 @@
         (c, idx) => `
       <div class="cand-card" data-idx="${idx}">
         <div class="cand-head">
-          <span>渠道 #${idx + 1}</span>
-          ${state.candidates.length > 2 ? `<button type="button" class="link-mini rm-cand" data-idx="${idx}" style="color:var(--bad-fg)">移除</button>` : ''}
+          <span>${I18N.t(`渠道 #${idx + 1}`, `Relay #${idx + 1}`)}</span>
+          ${state.candidates.length > 2 ? `<button type="button" class="link-mini rm-cand" data-idx="${idx}" style="color:var(--bad-fg)">${I18N.t('移除', 'Remove')}</button>` : ''}
         </div>
-        <input class="c-label" placeholder="备注名 (如 官方直连 / 中转站A)" value="${escapeHtml(c.label)}" />
+        <input class="c-label" placeholder="${I18N.t('备注名 (如 官方直连 / 中转站A)', 'Label (e.g. Official / Relay-A)')}" value="${escapeHtml(c.label)}" />
         <input class="c-url" placeholder="https://api.example.com/v1" value="${escapeHtml(c.baseUrl)}" />
-        <input class="c-key" type="password" placeholder="API Key (仅存内存)" value="${escapeHtml(c.apiKey)}" />
+        <input class="c-key" type="password" placeholder="${I18N.t('API Key (仅存内存)', 'API Key (RAM only)')}" value="${escapeHtml(c.apiKey)}" />
         <div class="field-row">
-          <input class="c-model flex-2" placeholder="模型名" value="${escapeHtml(c.model)}" />
+          <input class="c-model flex-2" placeholder="${I18N.t('模型名', 'Model ID')}" value="${escapeHtml(c.model)}" />
           <select class="c-dialect flex-1">
-            <option value="auto" ${c.dialect === 'auto' ? 'selected' : ''}>自动</option>
+            <option value="auto" ${c.dialect === 'auto' ? 'selected' : ''}>${I18N.t('自动', 'Auto')}</option>
             <option value="openai-chat" ${c.dialect === 'openai-chat' ? 'selected' : ''}>Chat</option>
             <option value="openai-responses" ${c.dialect === 'openai-responses' ? 'selected' : ''}>Responses</option>
             <option value="anthropic" ${c.dialect === 'anthropic' ? 'selected' : ''}>Anthropic</option>
@@ -587,7 +594,7 @@
     const items = loadBaselines();
     const wrap = $('baselineList');
     if (items.length === 0) {
-      wrap.innerHTML = '<div class="card-panel"><p class="muted-desc">暂无已保存基线。完成一次官方直连单站验真后，点击左侧「存入基线库」即可记录纯脱敏统计指纹。</p></div>';
+      wrap.innerHTML = `<div class="card-panel"><p class="muted-desc">${I18N.t('暂无已保存基线。完成一次官方直连单站验真后，点击左侧「存入基线库」即可记录纯脱敏统计指纹。', 'No saved baselines yet. Complete an audit against an official endpoint and click "Pin Baseline" to record a sanitized statistical fingerprint.')}</p></div>`;
       return;
     }
     wrap.innerHTML = items
@@ -654,7 +661,7 @@
         (c) => `
       <div class="probe-tile ${c.slug === state.selectedProbeSlug ? 'selected' : ''}" data-slug="${escapeHtml(c.slug)}">
         <div class="probe-tile-slug">${escapeHtml(c.slug)}</div>
-        <div class="probe-tile-title">${escapeHtml(c.title)}</div>
+        <div class="probe-tile-title">${escapeHtml(I18N.checkTitle(c.slug, c.title))}</div>
       </div>
     `,
       )
@@ -889,13 +896,21 @@
 
     // Safe shutdown
     $('btnShutdown').addEventListener('click', async () => {
-      if (!confirm('确认安全退出「棱镜验真」本地服务进程？')) return;
+      if (!confirm(I18N.t('确认安全退出「棱镜验真」本地服务进程？', 'Stop the local PrismAudit server safely?'))) return;
       try {
         await apiFetch('/v1/sys/shutdown', { method: 'POST', body: '{}' });
-        document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font-family:sans-serif"><h2>棱镜验真本地服务已安全退出，可直接关闭本标签页。</h2></div>';
+        document.body.innerHTML = `<div style="display:grid;place-items:center;height:100vh;font-family:sans-serif"><h2>${I18N.t('棱镜验真本地服务已安全退出，可直接关闭本标签页。', 'PrismAudit local server stopped safely. You may close this tab.')}</h2></div>`;
       } catch (err) {
         alert(err.message);
       }
+    });
+
+    window.addEventListener('prism:langchange', () => {
+      renderRadarSvg(state.lastSingleResult ? state.lastSingleResult.verdict.radar : null);
+      renderCheckList();
+      renderArenaCandidates();
+      renderBaselines();
+      renderProbePicker();
     });
   }
 

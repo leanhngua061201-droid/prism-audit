@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           $tmpExe = Join-Path $env:TEMP "prism-audit-smoke.exe"
-          Copy-Item "dist\棱镜验真.exe" $tmpExe -Force
+          Copy-Item "dist\PrismAudit-win-x64.exe" $tmpExe -Force
           $p = Start-Process -FilePath $tmpExe -ArgumentList '--port','43199','--no-open' -WorkingDirectory $env:TEMP -PassThru -WindowStyle Hidden
           try {
             $ok = $false
@@ -61,8 +61,8 @@ jobs:
       - name: Generate SHA-256 checksums
         shell: pwsh
         run: |
-          $hash = (Get-FileHash "dist\棱镜验真.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  棱镜验真.exe" | Set-Content -Encoding utf8 "dist\SHA256SUMS.txt"
+          $hash = (Get-FileHash "dist\PrismAudit-win-x64.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  PrismAudit-win-x64.exe" | Set-Content -Encoding utf8 "dist\SHA256SUMS.txt"
           Get-Content "dist\SHA256SUMS.txt"
 
       - name: Publish GitHub Release
@@ -71,5 +71,5 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            dist/棱镜验真.exe
+            dist/PrismAudit-win-x64.exe
             dist/SHA256SUMS.txt

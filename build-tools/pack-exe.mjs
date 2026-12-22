@@ -7,7 +7,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const BUILD_DIR = path.join(ROOT, 'build');
 const DIST_DIR = path.join(ROOT, 'dist');
 const WEB_DIR = path.join(ROOT, 'web');
-const EXE_PATH = path.join(DIST_DIR, '棱镜验真.exe');
+const EXE_PATH = path.join(DIST_DIR, 'PrismAudit-win-x64.exe');
 
 fs.mkdirSync(BUILD_DIR, { recursive: true });
 fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -171,6 +171,7 @@ const seaConfig = {
   assets: {
     'index.html': 'web/index.html',
     'theme.css': 'web/theme.css',
+    'i18n.js': 'web/i18n.js',
     'studio.js': 'web/studio.js',
     'image-studio.js': 'web/image-studio.js',
     'report-export.js': 'web/report-export.js',
@@ -181,7 +182,7 @@ const seaConfig = {
 fs.writeFileSync(seaConfigPath, JSON.stringify(seaConfig, null, 2));
 execFileSync(process.execPath, ['--experimental-sea-config', seaConfigPath], { cwd: ROOT, stdio: 'inherit' });
 
-console.log('[4/6] Copying Node 24 runtime to dist/棱镜验真.exe...');
+console.log('[4/6] Copying Node 24 runtime to dist/PrismAudit-win-x64.exe...');
 fs.copyFileSync(process.execPath, EXE_PATH);
 
 console.log('[5/6] Applying Cobalt Prism icon and Windows PE metadata via rcedit...');
@@ -203,9 +204,9 @@ if (rceditBin) {
       'CompanyName',
       'PrismAudit Clean-Room Studio',
       '--set-file-version',
-      '1.2.0.0',
+      '1.2.1.0',
       '--set-product-version',
-      '1.2.0.0',
+      '1.2.1.0',
     ],
     { stdio: 'inherit' },
   );

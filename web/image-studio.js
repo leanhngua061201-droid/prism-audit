@@ -1,6 +1,7 @@
 (function () {
   const B = window.PrismBridge;
   if (!B) return;
+  const I18N = window.PrismI18n || { t: (zh) => zh, isEn: () => false };
 
   const DOSSIER_KEY = 'prism_audit_img_dossier_v1';
   const $ = (id) => document.getElementById(id);
@@ -11,8 +12,8 @@
     previewBlobUrl: null,
     batchRecords: [],
     blindCandidates: [
-      { label: '参照渠道 A', baseUrl: '', apiKey: '', model: 'gpt-image-1', dialect: 'auto', quality: 'low', unitPrice: 0.3 },
-      { label: '待测渠道 B', baseUrl: '', apiKey: '', model: 'gpt-image-1', dialect: 'auto', quality: 'high', unitPrice: 0.6 },
+      { label: I18N.t('参照渠道 A', 'Reference Relay A'), baseUrl: '', apiKey: '', model: 'gpt-image-1', dialect: 'auto', quality: 'low', unitPrice: 0.3 },
+      { label: I18N.t('待测渠道 B', 'Candidate Relay B'), baseUrl: '', apiKey: '', model: 'gpt-image-1', dialect: 'auto', quality: 'high', unitPrice: 0.6 },
     ],
     lastBlindResult: null,
     blindBlobUrls: new Map(),
@@ -448,20 +449,20 @@
         (c, idx) => `
       <div class="cand-card" data-idx="${idx}">
         <div class="cand-head">
-          <span>盲测槽 #${idx + 1}（出图后匿名洗牌）</span>
-          ${imgState.blindCandidates.length > 2 ? `<button type="button" class="link-mini rm-blind" data-idx="${idx}" style="color:var(--bad-fg)">移除</button>` : ''}
+          <span>${I18N.t(`盲测槽 #${idx + 1}（出图后匿名洗牌）`, `Blind Slot #${idx + 1} (Shuffled Anonymously)`)}</span>
+          ${imgState.blindCandidates.length > 2 ? `<button type="button" class="link-mini rm-blind" data-idx="${idx}" style="color:var(--bad-fg)">${I18N.t('移除', 'Remove')}</button>` : ''}
         </div>
-        <input class="b-label" placeholder="渠道标签 (如 官源 / 中转A / 中转B)" value="${B.escapeHtml(c.label)}" />
+        <input class="b-label" placeholder="${I18N.t('渠道标签 (如 官源 / 中转A / 中转B)', 'Relay Label (e.g. Official / Relay-A)')}" value="${B.escapeHtml(c.label)}" />
         <input class="b-url" placeholder="https://api.example.com/v1" value="${B.escapeHtml(c.baseUrl)}" />
-        <input class="b-key" type="password" placeholder="API Key (仅存内存)" value="${B.escapeHtml(c.apiKey)}" />
+        <input class="b-key" type="password" placeholder="${I18N.t('API Key (仅存内存)', 'API Key (RAM only)')}" value="${B.escapeHtml(c.apiKey)}" />
         <div class="field-row">
-          <input class="b-model flex-2" placeholder="模型名" value="${B.escapeHtml(c.model)}" />
+          <input class="b-model flex-2" placeholder="${I18N.t('模型名', 'Model ID')}" value="${B.escapeHtml(c.model)}" />
           <select class="b-qual flex-1">
             <option value="low" ${c.quality === 'low' ? 'selected' : ''}>low</option>
             <option value="medium" ${c.quality === 'medium' ? 'selected' : ''}>medium</option>
             <option value="high" ${c.quality === 'high' ? 'selected' : ''}>high</option>
           </select>
-          <input class="b-price" type="number" step="0.01" min="0" placeholder="¥单价" style="width:72px" value="${c.unitPrice ?? ''}" />
+          <input class="b-price" type="number" step="0.01" min="0" placeholder="${I18N.t('¥单价', 'Price')}" style="width:72px" value="${c.unitPrice ?? ''}" />
         </div>
       </div>
     `,
@@ -637,12 +638,12 @@
   // ---------------- SUB 4: Long-Term Relay Reputation Dossier & Effective Cost ----------------
   function renderDossier() {
     const entries = loadDossier();
-    $('dossierTotalTag').textContent = `${entries.length} 条历史记录`;
+    $('dossierTotalTag').textContent = I18N.t(`${entries.length} 条历史记录`, `${entries.length} records`);
     const cardsEl = $('dossierCardsGrid');
     const tblEl = $('dossierRankTable');
 
     if (entries.length === 0) {
-      cardsEl.innerHTML = '<div class="card-panel"><p class="muted-desc">暂无渠道信誉记录。完成一次干活出图打标、批量离线归档或匿名盲测揭晓后，将在此自动汇总各渠道长期官方凭证覆盖率与「有效成图成本」。</p></div>';
+      cardsEl.innerHTML = `<div class="card-panel"><p class="muted-desc">${I18N.t('暂无渠道信誉记录。完成一次干活出图打标、批量离线归档或匿名盲测揭晓后，将在此自动汇总各渠道长期官方凭证覆盖率与「有效成图成本」。', 'No relay reputation records yet. Rate a real-work image, archive a batch offline scan, or reveal a blind test to build long-term C2PA coverage & effective-cost rankings.')}</p></div>`;
       tblEl.innerHTML = '';
       return;
     }
@@ -860,17 +861,32 @@
       downloadFile(`prism-batch-c2pa-${Date.now()}.json`, JSON.stringify(clean, null, 2), 'application/json;charset=utf-8');
     });
 
-    // Blind test bindings + 3 high-discrimination preset prompts
-    const BLIND_PRESETS = {
+    // Blind test bindings + 3 high-discrimination bilingual preset prompts
+    const BLIND_PRESETS_ZH = {
       poster: '高端极简手冲咖啡包装海报，磨砂特种纸肌理与柔和自然光影，居中清晰排版中文小字“棱镜烘焙 · 2026 埃塞俄比亚手冲 · 限时 ¥39”，右下角印有清晰编号“NO.2026-8841”，字体笔画工整无错别字。',
       count: '温暖木质餐桌俯拍写实摄影：左侧整齐摆放 3 只青瓷茶杯，右侧放置 2 颗带水珠的红苹果，正中央放 1 本翻开的横线笔记本与 1 支黑色钢笔，构图干净、数量精确、自然窗光。',
       glass: '极简暗蓝棚拍微距商业静物：一枚剔透的钴蓝色水晶三棱镜置于磨砂亚克力台上，表面附着细腻水珠，折射出锐利彩虹色散焦散光斑，超高纹理锐度与真实物理反射。',
     };
+    const BLIND_PRESETS_EN = {
+      poster: 'Minimalist specialty pour-over coffee packaging poster on matte textured paper with soft natural shadows, crisp centered micro-typography reading "PRISM ROASTERY · ETHIOPIA 2026 · LIMITED $18", sharp bottom-right serial "NO.2026-8841", zero typos.',
+      count: 'Top-down realistic studio photograph on warm oak table: exactly 3 celadon teacups neatly aligned on the left, 2 dew-covered red apples on the right, and 1 open lined notebook with 1 black fountain pen centered, clean natural window lighting.',
+      glass: 'Minimalist dark cobalt studio macro still-life: a crystal-clear optical glass triangular prism resting on frosted acrylic with tiny water droplets, casting razor-sharp spectral dispersion caustics and authentic physical reflections.',
+    };
     document.querySelectorAll('.blind-preset').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-preset');
-        if (BLIND_PRESETS[key]) $('inpBlindPrompt').value = BLIND_PRESETS[key];
+        const map = I18N.isEn() ? BLIND_PRESETS_EN : BLIND_PRESETS_ZH;
+        if (map[key]) $('inpBlindPrompt').value = map[key];
       });
+    });
+
+    window.addEventListener('prism:langchange', () => {
+      if (imgState.blindCandidates[0]?.label === '参照渠道 A' && I18N.isEn()) imgState.blindCandidates[0].label = 'Reference Relay A';
+      if (imgState.blindCandidates[0]?.label === 'Reference Relay A' && !I18N.isEn()) imgState.blindCandidates[0].label = '参照渠道 A';
+      if (imgState.blindCandidates[1]?.label === '待测渠道 B' && I18N.isEn()) imgState.blindCandidates[1].label = 'Candidate Relay B';
+      if (imgState.blindCandidates[1]?.label === 'Candidate Relay B' && !I18N.isEn()) imgState.blindCandidates[1].label = '待测渠道 B';
+      renderBlindCandidates();
+      renderDossier();
     });
 
     renderBlindCandidates();
