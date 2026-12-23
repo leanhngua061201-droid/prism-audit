@@ -42,7 +42,7 @@
             <h1 class="brand-title">棱镜验真</h1>
             <p class="brand-sub">PRISMAUDIT · CLEAN-ROOM FORENSICS</p>
           </div>
-          <span class="ver-pill" id="appVerPill">v1.2.3</span>
+          <span class="ver-pill" id="appVerPill">v1.3.0</span>
         </header>
 
         <section class="rail-form">
@@ -103,6 +103,7 @@
 
           <div class="action-stack">
             <button type="button" class="btn-primary" id="btnStartAudit">开始全维验真</button>
+            <button type="button" class="btn-secondary-rail" id="btnQuickFingerprint">🧬 单 Token 辨认底层权重</button>
             <button type="button" class="btn-danger hidden" id="btnAbortAudit">中止取证</button>
           </div>
         </section>
@@ -507,8 +508,19 @@
               缓存轮次
               <input type="number" id="inpProbeCacheRounds" min="4" max="8" value="5" />
             </label>
+            <select id="selFpPreset" class="mini-select" title="单 Token 行为指纹采样档位">
+              <option value="quick">指纹档位：快辨 6×20 (~8K tok)</option>
+              <option value="standard">指纹档位：精测 8×30 (~16K tok)</option>
+            </select>
+            <button type="button" class="chip-btn" id="btnImportFpGallery">导入指纹库</button>
+            <button type="button" class="chip-btn" id="btnExportFpGallery">导出自采指纹</button>
+            <input type="file" id="inpImportFpGallery" accept=".json" class="hidden" />
             <button type="button" class="chip-btn primary-chip" id="btnRunSingleProbe">运行所选探针</button>
           </div>
+        </div>
+        <div class="fp-gallery-strip" id="fpGalleryStrip">
+          <span class="muted-tag" id="fpGalleryBadge">单 Token 指纹库加载中...</span>
+          <span class="muted-desc" id="fpGalleryHint">支持免 logprobs 识别海外及 DeepSeek / Qwen / GLM / Kimi 权重，支持导入 Zenodo 166+ 完整库或官 Key 自采新代模型</span>
         </div>
         <div class="probe-picker" id="probePicker"></div>
         <div class="probe-output card-panel" id="probeOutput">

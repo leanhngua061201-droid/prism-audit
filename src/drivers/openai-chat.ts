@@ -62,22 +62,31 @@ export class OpenAIChatDriver implements UpstreamDriver {
     const first = await this.executeOnce(opts, {
       allowLogprobs: Boolean(opts.wantLogprobs),
       forceStream: Boolean(opts.stream),
+      allowDisableThinking: Boolean(opts.disableThinking),
     });
 
-    // Guard 1: If upstream rejected logprobs with 400, auto-retry without logprobs
-    if (!first.ok && first.httpStatus === 400 && opts.wantLogprobs && /logprob/i.test(first.errorMessage || first.rawExcerpt || '')) {
-      return this.executeOnce(opts, { allowLogprobs: false, forceStream: Boolean(opts.stream) });
+    // Guard 1: If upstream rejected disableThinking hint with 400, auto-retry without vendor thinking flags
+    if (!first.ok && first.httpStatus === 400 && opts.disableThinking && /thinking|reasoning|effort|unknown|unrecognized|extra|unsupported/i.test(first.errorMessage || first.rawExcerpt || '')) {
+      return this.executeOnce(opts, {
+        allowLogprobs: Boolean(opts.wantLogprobs),
+        forceStream: Boolean(opts.stream),
+        allowDisableThinking: false,
+      });
     }
-    // Guard 2: If relay requires streaming, auto-fallback to stream: true
+    // Guard 2: If upstream rejected logprobs with 400, auto-retry without logprobs
+    if (!first.ok && first.httpStatus === 400 && opts.wantLogprobs && /logprob/i.test(first.errorMessage || first.rawExcerpt || '')) {
+      return this.executeOnce(opts, { allowLogprobs: false, forceStream: Boolean(opts.stream), allowDisableThinking: Boolean(opts.disableThinking) });
+    }
+    // Guard 3: If relay requires streaming, auto-fallback to stream: true
     if (!first.ok && !opts.stream && (first.httpStatus === 400 || first.httpStatus === 403) && /stream/i.test(first.errorMessage || first.rawExcerpt || '')) {
-      return this.executeOnce(opts, { allowLogprobs: Boolean(opts.wantLogprobs), forceStream: true });
+      return this.executeOnce(opts, { allowLogprobs: Boolean(opts.wantLogprobs), forceStream: true, allowDisableThinking: Boolean(opts.disableThinking) });
     }
     return first;
   }
 
   private async executeOnce(
     opts: DriverCallOptions,
-    flags: { allowLogprobs: boolean; forceStream: boolean },
+    flags: { allowLogprobs: boolean; forceStream: boolean; allowDisableThinking: boolean },
   ): Promise<DriverCallResult> {
     const started = performance.now();
     const url = buildChatEndpoint(this.spec.baseUrl);
@@ -124,6 +133,15 @@ export class OpenAIChatDriver implements UpstreamDriver {
 
     if (opts.thinking?.enabled && opts.thinking.effort) {
       body.reasoning_effort = opts.thinking.effort;
+    } else if (flags.allowDisableThinking) {
+      const ml = this.spec.model.toLowerCase();
+      if (reasoningModel) {
+        body.reasoning_effort = 'minimal';
+      } else if (ml.includes('glm')) {
+        body.thinking = { type: 'disabled' };
+      } else if (ml.includes('qwen') || ml.includes('deepseek')) {
+        body.enable_thinking = false;
+      }
     }
 
     if (flags.forceStream) {

@@ -8,6 +8,7 @@ export interface ForensicContext {
   contextLengths?: number[];
   cacheRounds?: number;
   dnaRounds?: number;
+  fpPreset?: 'quick' | 'standard';
   onProgress?: (detail: string) => void;
 }
 

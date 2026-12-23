@@ -12,6 +12,7 @@
     'context-retention': 'Long-Context Multi-Hop Ledger Retention',
     'cohort-telemetry': 'Streaming Telemetry & Bimodal Pool DNA',
     'cache-endurance': 'Multi-Round Prompt Cache Stickiness',
+    'token-fingerprint': 'One-Token Behavioral Fingerprint (JSD)',
   };
 
   const RADAR_LABELS_EN = {
@@ -46,6 +47,7 @@
     ['.ctx-label', 'Context Tiers:'],
     ['.budget-line span', 'Est. Usage'],
     ['#btnStartAudit', 'Start Full Audit'],
+    ['#btnQuickFingerprint', '🧬 One-Token Model Fingerprint'],
     ['#btnAbortAudit', 'Abort Audit'],
     ['#railScoreCard .score-line:nth-child(1) span', 'Trust Score'],
     ['#railScoreCard .score-line:nth-child(2) span', 'Usability'],
@@ -151,6 +153,11 @@
     ['#tab-probe .subview-head h2', 'Single Probe Precision Lab'],
     ['#tab-probe .subview-head .muted-desc', 'Trigger any individual forensic probe on demand against the configured endpoint with fine-grained parameters'],
     ['#btnRunSingleProbe', 'Run Selected Probe'],
+    ['#selFpPreset option[value="quick"]', 'Fingerprint: Quick 6×20 (~8K tok)'],
+    ['#selFpPreset option[value="standard"]', 'Fingerprint: Standard 8×30 (~16K tok)'],
+    ['#btnImportFpGallery', 'Import Gallery'],
+    ['#btnExportFpGallery', 'Export Custom'],
+    ['#fpGalleryHint', 'Logprob-free single-token JSD attribution across global & Chinese LLMs; import full 166+ Zenodo archive or capture new official models'],
     ['#probeOutput > p.muted-desc', 'Select any probe card above and click "Run Selected Probe" to inspect raw metrics, evidence chains, and generated artifacts.'],
 
     // Evidence Drawer

@@ -10,6 +10,8 @@ import type {
 } from '../types';
 import { inferDeclaredFamily, makeErrorResult, zeroUsage } from './base';
 import { SeededRng } from '../core/stats';
+import { loadBundledFingerprintGallery, resolveDeclaredReferenceModel } from '../fingerprint/gallery';
+import type { CellId } from '../fingerprint/battery';
 
 type SimProfile = 'official' | 'spoof-deepseek' | 'mixed-pool' | 'throttled-relay';
 
@@ -159,6 +161,42 @@ export class SimLabDriver implements UpstreamDriver {
     const tag = opts.tag ?? '';
     const prompt = opts.turns.map((t) => t.text).join('\n');
     const family = inferDeclaredFamily(this.spec.model);
+
+    // 0. Single-Token Behavioral Fingerprint simulation (One Token Is Enough)
+    if (tag.startsWith('fp:')) {
+      const parts = tag.split(':');
+      const cellId = (parts[1] === 'preflight' || parts[1] === 'preflight-fb'
+        ? `${parts[2]}:${parts[3]}`
+        : `${parts[1]}:${parts[2]}`) as CellId;
+      const gallery = loadBundledFingerprintGallery();
+      const refModel =
+        this.profile === 'spoof-deepseek'
+          ? gallery.models.find((m) => m.model === 'deepseek/deepseek-chat') ?? null
+          : resolveDeclaredReferenceModel(this.spec.model, gallery.models);
+      const cell = refModel?.cells[cellId];
+      let answer = cellId.startsWith('num10-')
+        ? '7'
+        : cellId.startsWith('num100-')
+          ? '42'
+          : cellId.startsWith('coin-')
+            ? 'heads'
+            : cellId.endsWith(':zh')
+              ? '蓝色'
+              : 'blue';
+      if (cell && Object.keys(cell.counts).length > 0) {
+        const entries = Object.entries(cell.counts);
+        const total = entries.reduce((acc, [, v]) => acc + v, 0);
+        let target = this.rng.next() * total;
+        for (const [tok, cnt] of entries) {
+          target -= cnt;
+          if (target <= 0) {
+            answer = tok;
+            break;
+          }
+        }
+      }
+      return this.okReply(answer, 25, { inputTokens: 48, outputTokens: 2, totalTokens: 50 });
+    }
 
     // 1. Handshake signature tamper roundtrip
     if (tag === 'handshake:sig-tamper') {

@@ -20,7 +20,8 @@ export type CheckCategory =
   | 'horizon'
   | 'context'
   | 'telemetry'
-  | 'cache';
+  | 'cache'
+  | 'fingerprint';
 
 export type CheckSlug =
   | 'crypto-handshake'
@@ -32,7 +33,8 @@ export type CheckSlug =
   | 'temporal-horizon'
   | 'context-retention'
   | 'cohort-telemetry'
-  | 'cache-endurance';
+  | 'cache-endurance'
+  | 'token-fingerprint';
 
 export interface EndpointSpec {
   label?: string;
@@ -79,6 +81,7 @@ export interface AuditRequestPayload {
   contextLengths?: number[];
   cacheRounds?: number;
   dnaRounds?: number;
+  fpPreset?: 'quick' | 'standard';
   seed?: number;
   timeoutMs?: number;
 }
@@ -134,6 +137,7 @@ export interface DriverCallOptions {
     effort?: 'low' | 'medium' | 'high';
     includeEncrypted?: boolean;
   };
+  disableThinking?: boolean;
   timeoutMs?: number;
   signal?: AbortSignal;
   tag?: string;

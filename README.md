@@ -32,10 +32,13 @@ Third-party LLM & image-generation API relays frequently engage in opaque cost-c
 
 ## Key Capabilities
 
-### 1. LLM API Relay Forensics (10 Procedural Probes)
+### 1. LLM API Relay Forensics (10 Core Probes + One-Token Behavioral Fingerprinting)
 - **Dual-Track Verdict**:
-  - **Trust Grade (`S / A / B / C / F`) + Hard Veto Gate**: instantly flags forged/tampered reasoning signatures accepted without error, claimed multimodal flagships rejecting image inputs, cross-vendor tokenizer substitution, or fabricated response schemas.
+  - **Trust Grade (`S / A / B / C / F`) + Hard Veto Gate**: instantly flags forged/tampered reasoning signatures accepted without error, explicit vision-modality rejections on claimed multimodal flagships, cross-vendor tokenizer substitution, or fabricated response schemas.
   - **Usability Fitness (`0–100`)**: independently diagnoses locked reasoning effort, silent context truncation, bimodal pool jitter, and cache collapse.
+- **One-Token Behavioral Fingerprint Attribution (`v1.3`, `arXiv:2607.10252`)**:
+  - **Zero `logprobs` required**: samples ultra-cheap single-word answers at `temperature=1.0` following the exact PAMELA `v1.0.0` prompt protocol with reasoning-model thinking disable & fallback, RPM-safe adaptive concurrency, and bootstrap Split-Half JSD noise calibration.
+  - **Bundled + Extensible Reference Gallery**: ships with CC-BY-4.0 reference distributions across global & Chinese LLMs (Claude 4.5, GPT-4o, Gemini 2.5, DeepSeek, Qwen3, GLM-4.5, Kimi-K2, Llama 3.1, Mistral), includes `scripts/build-fingerprint-gallery.mjs` to import the full **166+ model Zenodo archive** locally offline, and lets you capture & save new 2026 models (e.g. DeepSeek-V4 / GLM-5.5) with one click.
 - **10 Original Zero-`eval` / Zero-`node:vm` Probes**:
   1. `crypto-handshake` — reasoning signature generation, byte-tamper roundtrip validation, parallel tool calls & HTTP header forensics.
   2. `optical-captcha` — live pure-TS `zlib` 440×200 4-quadrant color & unambiguous 6-char reversed vision challenge.
@@ -124,4 +127,5 @@ npm run pack
 
 - Source code licensed under the [MIT License](LICENSE).
 - [src/image/trust-lists.json](src/image/trust-lists.json) is derived from the [C2PA Conformance Program Public Trust Lists](https://github.com/c2pa-org/conformance-public).
+- [src/data/one-token-refs.json](src/data/one-token-refs.json) is derived from Tomáš Bruckner, *"One Token Is Enough: Fingerprinting and Verifying Large Language Models from Single-Token Output Distributions"* (`arXiv:2607.10252`, Zenodo `DOI 10.5281/zenodo.21278557`, **CC-BY-4.0**), with normalized reference structure inspired by `ToseaAI/llm-fingerprint-detector` (MIT).
 - [tests/fixtures/c2pa_test_ca.jpg](tests/fixtures/c2pa_test_ca.jpg) is sourced from [contentauth/c2pa-rs](https://github.com/contentauth/c2pa-rs) (dual-licensed Apache-2.0 OR MIT).

@@ -12,6 +12,7 @@ import {
 import { AuditHub } from '../core/job-hub';
 import { ImageVault } from '../core/image-vault';
 import { ALL_CHECKS } from '../checks';
+import { loadBundledFingerprintGallery } from '../fingerprint/gallery';
 import { createDriver } from '../drivers/registry';
 import { runProbeOnlyPipeline, runSingleAuditPipeline } from '../pipelines/single-audit';
 import { runArenaComparePipeline } from '../pipelines/arena-compare';
@@ -146,6 +147,7 @@ export function createGatewayServer(options: {
 
       // 2. Metadata & Check Catalog
       if (method === 'GET' && pathname === '/v1/sys/meta') {
+        const fpGallery = loadBundledFingerprintGallery();
         sendJson(res, 200, {
           app: 'prism-audit',
           title: APP_TITLE,
@@ -153,6 +155,7 @@ export function createGatewayServer(options: {
           simLab: isSimLabActive(),
           activeJobs: hub.activeCount(),
           checks: ALL_CHECKS.map((c) => ({ slug: c.slug, title: c.title, category: c.category })),
+          fingerprintGallery: fpGallery,
         });
         return;
       }
@@ -346,6 +349,7 @@ export function createGatewayServer(options: {
                   contextLengths: payload.contextLengths,
                   cacheRounds: payload.cacheRounds,
                   dnaRounds: payload.dnaRounds,
+                  fpPreset: payload.fpPreset,
                   timeoutMs: payload.timeoutMs,
                 },
                 job.controller.signal,

@@ -1,0 +1,19 @@
+Single-Token Behavioral Fingerprint Dataset Attribution
+=======================================================
+
+- `one-token-refs.json`:
+  Derived from the public dataset accompanying:
+  Tomáš Bruckner (Prague University of Economics and Business),
+  "One Token Is Enough: Fingerprinting and Verifying Large Language Models from
+  Single-Token Output Distributions" (arXiv:2607.10252).
+  Dataset DOI: 10.5281/zenodo.21278557 (Licensed under CC-BY-4.0).
+
+- Normalized sample counts & open-source TypeScript inspiration:
+  `ToseaAI/llm-fingerprint-detector` (MIT License).
+  Cell IDs have been canonicalized to the original PAMELA v1.0.0 task keys
+  (`num100-random`, `num10-random`, `color-random`, `animal-random`,
+  `city-random`, `coin-flip`, `num-favorite`, `letter-random`).
+
+- To import the full 166+ model Zenodo archive locally, download the CC-BY-4.0
+  dataset from https://doi.org/10.5281/zenodo.21278557 and run:
+    node scripts/build-fingerprint-gallery.mjs <path-to-zenodo-results-dir>

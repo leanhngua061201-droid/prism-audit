@@ -67,14 +67,14 @@ export class GeminiDriver implements UpstreamDriver {
   }
 
   async invoke(opts: DriverCallOptions): Promise<DriverCallResult> {
-    const first = await this.executeOnce(opts, Boolean(opts.thinking?.enabled));
-    if (!first.ok && first.httpStatus === 400 && opts.thinking?.enabled && /thinking/i.test(first.errorMessage || first.rawExcerpt || '')) {
-      return this.executeOnce(opts, false);
+    const first = await this.executeOnce(opts, Boolean(opts.thinking?.enabled), Boolean(opts.disableThinking));
+    if (!first.ok && first.httpStatus === 400 && (opts.thinking?.enabled || opts.disableThinking) && /thinking/i.test(first.errorMessage || first.rawExcerpt || '')) {
+      return this.executeOnce(opts, false, false);
     }
     return first;
   }
 
-  private async executeOnce(opts: DriverCallOptions, allowThinking: boolean): Promise<DriverCallResult> {
+  private async executeOnce(opts: DriverCallOptions, allowThinking: boolean, allowDisableThinking: boolean): Promise<DriverCallResult> {
     const started = performance.now();
     const url = buildGeminiUrl(this.spec.baseUrl, this.spec.model, Boolean(opts.stream));
     const generationConfig: Record<string, unknown> = {};
@@ -86,6 +86,8 @@ export class GeminiDriver implements UpstreamDriver {
         thinkingBudget: budget,
         includeThoughts: true,
       };
+    } else if (allowDisableThinking) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
 
     const body: Record<string, unknown> = {

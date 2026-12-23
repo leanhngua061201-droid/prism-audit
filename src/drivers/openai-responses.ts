@@ -56,15 +56,18 @@ export class OpenAIResponsesDriver implements UpstreamDriver {
   }
 
   async invoke(opts: DriverCallOptions): Promise<DriverCallResult> {
-    const first = await this.executeOnce(opts, Boolean(opts.thinking?.includeEncrypted));
+    const first = await this.executeOnce(opts, Boolean(opts.thinking?.includeEncrypted), Boolean(opts.disableThinking));
+    if (!first.ok && first.httpStatus === 400 && opts.disableThinking && /reasoning|effort|minimal/i.test(first.errorMessage || first.rawExcerpt || '')) {
+      return this.executeOnce(opts, Boolean(opts.thinking?.includeEncrypted), false);
+    }
     // Auto-retry without include: ['reasoning.encrypted_content'] if upstream rejects the include field
     if (!first.ok && first.httpStatus === 400 && opts.thinking?.includeEncrypted && /include|encrypted/i.test(first.errorMessage || first.rawExcerpt || '')) {
-      return this.executeOnce(opts, false);
+      return this.executeOnce(opts, false, Boolean(opts.disableThinking));
     }
     return first;
   }
 
-  private async executeOnce(opts: DriverCallOptions, allowEncryptedInclude: boolean): Promise<DriverCallResult> {
+  private async executeOnce(opts: DriverCallOptions, allowEncryptedInclude: boolean, allowDisableThinking: boolean): Promise<DriverCallResult> {
     const started = performance.now();
     const url = buildResponsesUrl(this.spec.baseUrl);
     const body: Record<string, unknown> = {
@@ -78,6 +81,8 @@ export class OpenAIResponsesDriver implements UpstreamDriver {
       if (allowEncryptedInclude) {
         body.include = ['reasoning.encrypted_content'];
       }
+    } else if (allowDisableThinking) {
+      body.reasoning = { effort: 'minimal' };
     }
     if (opts.tools && opts.tools.length > 0) {
       body.tools = opts.tools.map((t) => ({

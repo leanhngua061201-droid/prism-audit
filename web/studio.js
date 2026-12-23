@@ -1,6 +1,7 @@
 (function () {
   const TOKEN = window.__PRISM_TOKEN__ || '';
   const BASELINE_STORAGE_KEY = 'prism_audit_baselines_v1';
+  const CUSTOM_FP_STORAGE_KEY = 'prism_audit_custom_fp_gallery_v1';
   const I18N = window.PrismI18n || {
     t: (zh) => zh,
     isEn: () => false,
@@ -13,6 +14,8 @@
     activeJobId: null,
     activeStreamAbort: null,
     metaChecks: [],
+    bundledFpGallery: [],
+    lastProbeReport: null,
     lastSingleResult: null,
     lastArenaResult: null,
     lastImageResult: null,
@@ -257,6 +260,7 @@
   function setRunningUi(running, statusText) {
     $('btnStartAudit').classList.toggle('hidden', running);
     $('btnAbortAudit').classList.toggle('hidden', !running);
+    if ($('btnQuickFingerprint')) $('btnQuickFingerprint').disabled = running;
     const chip = $('topProgressChip');
     chip.classList.toggle('hidden', !running);
     if (statusText) {
@@ -684,13 +688,247 @@
     });
   }
 
+  // Client-side One-Token JSD gallery merger (zero POST body bloat, supports 166+ Zenodo & custom official captures)
+  const FP_ALIAS_MAP = {
+    'random-number-1-100': 'num100-random',
+    'random-number-1-10': 'num10-random',
+    'favorite-number': 'num-favorite',
+    'random-color': 'color-random',
+    'random-animal': 'animal-random',
+    'random-city': 'city-random',
+    'coin-flip': 'coin-flip',
+    'random-letter': 'letter-random',
+  };
+  const FP_VARIANT_GUARDS = new Set([
+    'mini', 'nano', 'micro', 'flash', 'lite', 'pro', 'ultra', 'opus', 'sonnet', 'haiku',
+    'r1', 'r2', 'v2', 'v3', 'v4', 'coder', 'reasoner', 'thinking', 'air', 'turbo', 'max',
+    'small', 'medium', 'large', 'preview',
+  ]);
+
+  function loadCustomFpGallery() {
+    try {
+      const raw = localStorage.getItem(CUSTOM_FP_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveCustomFpGallery(list) {
+    localStorage.setItem(CUSTOM_FP_STORAGE_KEY, JSON.stringify(list.slice(0, 300)));
+    refreshFpGalleryBadge();
+  }
+
+  function getMergedFpGallery() {
+    const map = new Map();
+    for (const m of state.bundledFpGallery) map.set(m.model.toLowerCase(), m);
+    for (const m of loadCustomFpGallery()) map.set(m.model.toLowerCase(), m);
+    return [...map.values()];
+  }
+
+  function refreshFpGalleryBadge() {
+    const badge = $('fpGalleryBadge');
+    if (!badge) return;
+    const bundled = state.bundledFpGallery.length;
+    const custom = loadCustomFpGallery().length;
+    badge.textContent = I18N.t(
+      `指纹参考库：内置 ${bundled} + 本地自定义 ${custom} 款`,
+      `Gallery: ${bundled} bundled + ${custom} custom models`,
+    );
+  }
+
+  function jsdBase2(countsA, countsB) {
+    const sumA = Object.values(countsA || {}).reduce((a, b) => a + b, 0);
+    const sumB = Object.values(countsB || {}).reduce((a, b) => a + b, 0);
+    if (sumA <= 0 || sumB <= 0) return 1;
+    const keys = new Set([...Object.keys(countsA), ...Object.keys(countsB)]);
+    let klA = 0;
+    let klB = 0;
+    for (const k of keys) {
+      const pa = (countsA[k] || 0) / sumA;
+      const pb = (countsB[k] || 0) / sumB;
+      const m = 0.5 * (pa + pb);
+      if (pa > 0 && m > 0) klA += pa * Math.log2(pa / m);
+      if (pb > 0 && m > 0) klB += pb * Math.log2(pb / m);
+    }
+    return Math.max(0, Math.min(1, 0.5 * (klA + klB)));
+  }
+
+  function normFpModelCore(raw) {
+    const noProv = String(raw || '').trim().toLowerCase().replace(/^[a-z0-9_.-]+\//, '');
+    const stripped = noProv
+      .replace(/:[a-z0-9_-]+$/i, '')
+      .replace(/-(?:20\d{2}-?\d{2}-?\d{2}|2[456]\d{2})$/, '')
+      .replace(/(\d)\.(\d)/g, '$1-$2')
+      .replace(/[_\s]+/g, '-');
+    const toks = stripped.split('-').filter(Boolean);
+    const vars = toks.filter((t) => FP_VARIANT_GUARDS.has(t)).sort().join('|');
+    const compact = toks.filter((t) => t !== 'instruct' && t !== 'latest').join('-');
+    return { core: stripped, vars, compact };
+  }
+
+  function matchDeclaredInGallery(declared, gallery) {
+    const lo = String(declared || '').trim().toLowerCase();
+    const exact = gallery.find((g) => g.model.toLowerCase() === lo);
+    if (exact) return exact;
+    const t = normFpModelCore(declared);
+    for (const g of gallery) {
+      const c = normFpModelCore(g.model);
+      if (c.vars === t.vars && (c.core === t.core || c.compact === t.compact)) return g;
+    }
+    const pref = gallery.filter((g) => {
+      const c = normFpModelCore(g.model);
+      return c.vars === t.vars && (c.compact.startsWith(`${t.compact}-`) || t.compact.startsWith(`${c.compact}-`));
+    });
+    return pref.length === 1 ? pref[0] : null;
+  }
+
+  function renderProbeReport(c) {
+    state.lastProbeReport = c;
+    const evHtml = (c.evidence || [])
+      .map(
+        (ev) => `
+      <div class="ev-item ${escapeHtml(ev.severity)}">
+        <div class="ev-label">${escapeHtml(ev.label)}</div>
+        <div class="ev-detail">${escapeHtml(ev.detail)}</div>
+      </div>
+    `,
+      )
+      .join('');
+    const imgHtml =
+      c.metrics && c.metrics.previewPngDataUrl
+        ? `<img class="captcha-preview" style="margin:10px 0" src="${c.metrics.previewPngDataUrl}" alt="视觉原图" />`
+        : '';
+
+    let fpCardHtml = '';
+    if (c.slug === 'token-fingerprint' && c.metrics && c.metrics.liveCells) {
+      const liveCells = c.metrics.liveCells;
+      const declaredModel = String(c.metrics.declaredModel || '');
+      const mergedGallery = getMergedFpGallery();
+      const declaredRef = matchDeclaredInGallery(declaredModel, mergedGallery);
+
+      // Recompute Top-5 locally across bundled + custom/Zenodo 166+ references
+      const ranked = [];
+      for (const ref of mergedGallery) {
+        let jsdSum = 0;
+        let shared = 0;
+        for (const [cid, lc] of Object.entries(liveCells)) {
+          const rc = ref.cells && ref.cells[cid];
+          if (!lc || lc.n < 10 || !rc || rc.n < 10) continue;
+          jsdSum += jsdBase2(lc.counts, rc.counts);
+          shared++;
+        }
+        if (shared >= 3) {
+          ranked.push({
+            model: ref.model,
+            family: ref.family || 'other',
+            meanJsd: Number((jsdSum / shared).toFixed(4)),
+            sharedCells: shared,
+            isDeclared: declaredRef ? ref.model === declaredRef.model : false,
+          });
+        }
+      }
+      ranked.sort((a, b) => a.meanJsd - b.meanJsd);
+      const top5 = ranked.slice(0, 5);
+      const decMatch = declaredRef ? ranked.find((r) => r.model === declaredRef.model) : null;
+      const noiseFloor = typeof c.metrics.selfNoiseJsd === 'number' ? c.metrics.selfNoiseJsd : 0.14;
+      const matchLim = Math.max(0.28, Number((noiseFloor + 0.08).toFixed(4)));
+      const ambigLim = Math.max(0.38, Number((noiseFloor + 0.16).toFixed(4)));
+
+      let verdictCode = c.metrics.verdict || 'UNCATALOGED';
+      let displayJsd = c.metrics.meanJsdToDeclared;
+      if (decMatch) {
+        displayJsd = decMatch.meanJsd;
+        verdictCode = decMatch.meanJsd <= matchLim ? 'MATCH' : decMatch.meanJsd <= ambigLim ? 'AMBIGUOUS' : 'MISMATCH';
+      } else if (c.metrics.validCells >= 3) {
+        verdictCode = 'UNCATALOGED';
+      }
+
+      const rowsHtml = top5
+        .map((m, idx) => {
+          const simPct = Math.max(4, Math.round((1 - Math.min(1, m.meanJsd)) * 100));
+          return `
+            <div class="fp-match-row">
+              <strong>#${idx + 1}</strong>
+              <div>
+                <strong>${escapeHtml(m.model)}</strong>
+                <span class="fp-family-tag">${escapeHtml(m.family)}</span>
+                ${m.isDeclared ? `<span class="fp-family-tag" style="background:rgba(16,185,129,0.16);color:#059669">${I18N.t('声称模型', 'Declared')}</span>` : ''}
+              </div>
+              <div class="fp-bar-track"><div class="fp-bar-fill ${m.isDeclared ? 'is-declared' : ''}" style="width:${simPct}%"></div></div>
+              <span style="text-align:right;font-variant-numeric:tabular-nums">JSD ${m.meanJsd}</span>
+            </div>
+          `;
+        })
+        .join('');
+
+      fpCardHtml = `
+        <div class="fp-summary-card">
+          <div class="fp-summary-top">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <span class="fp-verdict-pill v-${escapeHtml(verdictCode)}">${escapeHtml(verdictCode)}</span>
+              <span style="font-size:12.5px;color:var(--ink-secondary)">
+                ${I18N.t('库容量', 'Gallery')}: <strong>${mergedGallery.length}</strong> ·
+                ${I18N.t('声称模型 JSD', 'Declared JSD')}: <strong>${displayJsd ?? 'N/A'}</strong> ·
+                Split-Half: <strong>${c.metrics.selfNoiseJsd ?? '-'}</strong>
+              </span>
+            </div>
+            <button type="button" class="chip-btn primary-chip" id="btnSaveCurrentFpRef">${I18N.t('📌 将本次结果存为官方参考指纹', '📌 Save as Official Reference')}</button>
+          </div>
+          <div class="fp-match-list">${rowsHtml || `<p class="muted-desc">${I18N.t('有效采样不足或库为空', 'Insufficient valid cells or empty gallery')}</p>`}</div>
+        </div>
+      `;
+    }
+
+    $('probeOutput').innerHTML = `
+      <div class="panel-head">
+        <h3>${escapeHtml(I18N.checkTitle(c.slug, c.title))} · ${escapeHtml(c.outcome.toUpperCase())} (${c.score}/100)</h3>
+        <span class="muted-tag">${c.durationMs}ms · ${c.tokensUsed} tok</span>
+      </div>
+      <p style="margin:0 0 10px;font-size:13px">${escapeHtml(c.summary)}</p>
+      ${fpCardHtml}
+      ${imgHtml}
+      <div style="display:flex;flex-direction:column;gap:8px">${evHtml}</div>
+    `;
+
+    const saveBtn = $('btnSaveCurrentFpRef');
+    if (saveBtn && c.metrics && c.metrics.liveCells) {
+      saveBtn.addEventListener('click', () => {
+        const defaultName = String(c.metrics.declaredModel || readPrimaryTarget().model || 'custom-model').trim();
+        const modelId = prompt(
+          I18N.t('为这份官方单 Token 指纹命名（零密钥、仅存纯统计分布）：', 'Name this official single-token reference fingerprint (zero keys, stats only):'),
+          defaultName,
+        );
+        if (!modelId || !modelId.trim()) return;
+        const cleanId = modelId.trim();
+        const existing = loadCustomFpGallery().filter((x) => x.model.toLowerCase() !== cleanId.toLowerCase());
+        existing.unshift({
+          model: cleanId,
+          family: cleanId.toLowerCase().includes('deepseek') ? 'deepseek'
+            : cleanId.toLowerCase().includes('glm') ? 'glm'
+              : cleanId.toLowerCase().includes('qwen') ? 'qwen'
+                : cleanId.toLowerCase().includes('kimi') ? 'kimi'
+                  : cleanId.toLowerCase().includes('claude') ? 'anthropic'
+                    : cleanId.toLowerCase().includes('gemini') ? 'google'
+                      : cleanId.toLowerCase().includes('gpt') ? 'openai' : 'custom',
+          collectedAt: new Date().toISOString().slice(0, 10),
+          channel: 'local-official-capture',
+          cells: c.metrics.liveCells,
+        });
+        saveCustomFpGallery(existing);
+        renderProbeReport(c);
+      });
+    }
+  }
+
   async function runSingleProbe() {
     const target = readPrimaryTarget();
     if (!target.baseUrl || !target.apiKey || !target.model) {
-      alert('请先在左侧填写接口地址、API Key 和声明模型');
+      alert(I18N.t('请先在左侧填写接口地址、API Key 和声明模型', 'Please fill Endpoint Base URL, API Key, and Declared Model on the left first.'));
       return;
     }
-    setRunningUi(true, `正在运行专项探针 ${state.selectedProbeSlug}...`);
+    setRunningUi(true, I18N.t(`正在运行专项探针 ${state.selectedProbeSlug}...`, `Running probe ${state.selectedProbeSlug}...`));
     try {
       const resp = await apiFetch('/v1/audits', {
         method: 'POST',
@@ -700,45 +938,23 @@
           target,
           contextLengths: getSelectedContextLengths(),
           cacheRounds: Number($('inpProbeCacheRounds').value) || 5,
+          fpPreset: $('selFpPreset') ? $('selFpPreset').value : 'quick',
         }),
       });
       attachEventStream(resp.jobId, {
-        progress: (d) => setRunningUi(true, d.detail || '探针运行中...'),
+        progress: (d) => setRunningUi(true, d.detail || I18N.t('探针运行中...', 'Probe running...')),
         completed: (d) => {
-          setRunningUi(false, '专项精测完成');
-          const c = d.result.check;
-          const evHtml = (c.evidence || [])
-            .map(
-              (ev) => `
-            <div class="ev-item ${escapeHtml(ev.severity)}">
-              <div class="ev-label">${escapeHtml(ev.label)}</div>
-              <div class="ev-detail">${escapeHtml(ev.detail)}</div>
-            </div>
-          `,
-            )
-            .join('');
-          const imgHtml =
-            c.metrics && c.metrics.previewPngDataUrl
-              ? `<img class="captcha-preview" style="margin:10px 0" src="${c.metrics.previewPngDataUrl}" alt="视觉原图" />`
-              : '';
-          $('probeOutput').innerHTML = `
-            <div class="panel-head">
-              <h3>${escapeHtml(c.title)} · ${escapeHtml(c.outcome.toUpperCase())} (${c.score}/100)</h3>
-              <span class="muted-tag">${c.durationMs}ms · ${c.tokensUsed} tok</span>
-            </div>
-            <p style="margin:0 0 10px;font-size:13px">${escapeHtml(c.summary)}</p>
-            ${imgHtml}
-            <div style="display:flex;flex-direction:column;gap:8px">${evHtml}</div>
-          `;
+          setRunningUi(false, I18N.t('专项精测完成', 'Single probe finished'));
+          renderProbeReport(d.result.check);
         },
-        aborted: () => setRunningUi(false, '专项精测已中止'),
+        aborted: () => setRunningUi(false, I18N.t('专项精测已中止', 'Probe aborted')),
         error: (d) => {
-          setRunningUi(false, '专项精测异常');
-          alert(`精测失败：${d.message}`);
+          setRunningUi(false, I18N.t('专项精测异常', 'Probe failed'));
+          alert(`${I18N.t('精测失败：', 'Probe failed: ')}${d.message}`);
         },
       });
     } catch (err) {
-      setRunningUi(false, '启动失败');
+      setRunningUi(false, I18N.t('启动失败', 'Failed to start'));
       alert(err.message);
     }
   }
@@ -757,10 +973,12 @@
     try {
       const meta = await fetch('/v1/sys/meta').then((r) => r.json());
       state.metaChecks = meta.checks || [];
+      state.bundledFpGallery = (meta.fingerprintGallery && meta.fingerprintGallery.models) || [];
       $('appVerPill').textContent = `v${meta.version || '1.0'}`;
       if (meta.simLab) $('simLabBadge').classList.remove('hidden');
       renderCheckList();
       renderProbePicker();
+      refreshFpGalleryBadge();
     } catch {
       $('liveStatusText').textContent = '无法连接本地服务';
     }
@@ -817,6 +1035,92 @@
     // Primary audit buttons
     $('btnStartAudit').addEventListener('click', startSingleAudit);
     $('btnAbortAudit').addEventListener('click', abortActiveJob);
+    if ($('btnQuickFingerprint')) {
+      $('btnQuickFingerprint').addEventListener('click', () => {
+        state.selectedProbeSlug = 'token-fingerprint';
+        switchTab('probe');
+        renderProbePicker();
+        runSingleProbe();
+      });
+    }
+
+    // Custom One-Token Fingerprint Gallery Import / Export (zero server upload, supports 166+ Zenodo archive)
+    if ($('btnImportFpGallery')) {
+      $('btnImportFpGallery').addEventListener('click', () => $('inpImportFpGallery').click());
+      $('inpImportFpGallery').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const raw = JSON.parse(await file.text());
+          const incoming = [];
+          const ingestOne = (id, entry) => {
+            if (!entry || typeof entry !== 'object' || !entry.cells) return;
+            const cells = {};
+            let cnt = 0;
+            for (const [k, v] of Object.entries(entry.cells)) {
+              const parts = String(k).toLowerCase().split(':');
+              if (parts.length !== 2) continue;
+              const cid = `${FP_ALIAS_MAP[parts[0]] || parts[0]}:${parts[1]}`;
+              if (!v || !v.counts) continue;
+              const n = Number(v.n) || Object.values(v.counts).reduce((a, b) => a + Number(b || 0), 0);
+              if (n >= 10) {
+                cells[cid] = { n, counts: v.counts };
+                cnt++;
+              }
+            }
+            if (cnt >= 3) {
+              incoming.push({
+                model: String(entry.model || id),
+                family: String(entry.family || 'imported'),
+                collectedAt: String(entry.collectedAt || '2026-07-08'),
+                channel: String(entry.channel || 'imported'),
+                cells,
+              });
+            }
+          };
+          if (Array.isArray(raw)) {
+            for (const item of raw) ingestOne(item.model, item);
+          } else if (raw && raw.models && typeof raw.models === 'object') {
+            for (const [k, v] of Object.entries(raw.models)) ingestOne(k, v);
+          } else {
+            throw new Error(I18N.t('无法识别指纹 JSON 格式', 'Unrecognized fingerprint JSON format'));
+          }
+          if (incoming.length === 0) throw new Error(I18N.t('文件中未找到有效模型分布', 'No valid model distributions found'));
+          const map = new Map();
+          for (const m of loadCustomFpGallery()) map.set(m.model.toLowerCase(), m);
+          for (const m of incoming) map.set(m.model.toLowerCase(), m);
+          saveCustomFpGallery([...map.values()]);
+          if (state.lastProbeReport && state.lastProbeReport.slug === 'token-fingerprint') {
+            renderProbeReport(state.lastProbeReport);
+          }
+          alert(I18N.t(`成功导入 ${incoming.length} 款模型指纹（已立即用于本地离线比对）`, `Imported ${incoming.length} model fingerprints (active locally offline).`));
+        } catch (err) {
+          alert(`${I18N.t('导入失败：', 'Import failed: ')}${err.message}`);
+        }
+        e.target.value = '';
+      });
+    }
+    if ($('btnExportFpGallery')) {
+      $('btnExportFpGallery').addEventListener('click', () => {
+        const custom = loadCustomFpGallery();
+        if (custom.length === 0) {
+          alert(I18N.t('暂无本地自采/导入指纹可导出，可先用官 Key 跑一次单 Token 指纹并点「存为官方参考指纹」', 'No custom fingerprints saved yet. Run a fingerprint probe against an official endpoint and click "Save as Official Reference" first.'));
+          return;
+        }
+        const payload = {
+          formatVersion: 1,
+          protocol: 'pamela-v1.0.0',
+          models: Object.fromEntries(custom.map((m) => [m.model, m])),
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `prism-one-token-gallery-${Date.now()}.json`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
 
     // Baseline pin & import/export
     $('btnPinBaseline').addEventListener('click', () => {
@@ -921,6 +1225,8 @@
       renderArenaCandidates();
       renderBaselines();
       renderProbePicker();
+      refreshFpGalleryBadge();
+      if (state.lastProbeReport) renderProbeReport(state.lastProbeReport);
     });
   }
 

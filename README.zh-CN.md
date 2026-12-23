@@ -29,9 +29,12 @@
 
 ## 核心功能
 
-### 1. 文本大模型 · 10 维取证与双轨裁定
-- **真伪信任等级 (`S / A / B / C / F`) + 硬伪造否决门**：加密思考签名字节篡改照收、声称多模态旗舰却拒收视觉输入、跨厂词表斜率穿帮或响应协议伪造，直接一票否决。
-- **实战干活适配度 (`0–100`)**：独立诊断思考档锁死、上下文静默截断、号池混流与缓存粘性。
+### 1. 文本大模型 · 10 维取证 + 单 Token 行为指纹归因 (`v1.3`)
+- **真伪信任等级 (`S / A / B / C / F`) + 硬伪造否决门**：加密思考签名字节篡改照收、声称多模态旗舰却明确不支持视觉输入、跨厂词表斜率穿帮或响应协议伪造，直接一票否决。
+- **实战干活适配度 (`0–100`)**：独立诊断思考档锁死、上下文静默截断、号池混流与缓存粘性（未测雷达维度诚实显示 `未测 / N/A`，不虚报默认分）。
+- **单 Token 行为指纹权重归因（*One Token Is Enough*, `arXiv:2607.10252`）**：
+  - **免 `logprobs` 依赖**：严格按论文原版 PAMELA `v1.0.0` 协议在 `temperature=1.0` 下采集极低耗单字回答，内置四协议思考关闭/回退适配、保守并发 429 自动降速与 Split-Half 有限样本噪声下界校准。
+  - **内置 + 无限扩展指纹库**：默认内置 CC-BY-4.0 主流中海外模型参考分布（Claude 4.5 / GPT-4o / Gemini 2.5 / DeepSeek / Qwen3 / GLM-4.5 / Kimi-K2 / Llama 3.1 / Mistral），附带 `scripts/build-fingerprint-gallery.mjs` 可一键离线导入 **166+ 模型 Zenodo 完整库**，并支持界面一键用官 Key 采集保存 2026 新代模型（如 DeepSeek-V4 / GLM-5.5）。
 - **10 项原创无代码执行探针**（零 `node:vm` 风险、零国内区域梗误杀）：
   1. `crypto-handshake`：思考签名触发、字节篡改验签回传、双工具并发与 HTTP 响应头取证
   2. `optical-captcha`：纯 TS `zlib` 实时绘制 440×200 四色象限 + 6 位无歧义字符倒序视觉校验
@@ -118,4 +121,5 @@ npm run pack
 
 - 本项目源码基于 [MIT License](LICENSE) 开源。
 - [src/image/trust-lists.json](src/image/trust-lists.json) 来源于 [C2PA Conformance Program Public Trust Lists](https://github.com/c2pa-org/conformance-public) 公开信任根列表。
+- [src/data/one-token-refs.json](src/data/one-token-refs.json) 来源于 Tomáš Bruckner 论文 *One Token Is Enough*（`arXiv:2607.10252`，Zenodo `DOI 10.5281/zenodo.21278557`，**CC-BY-4.0**），规范化结构参考 `ToseaAI/llm-fingerprint-detector`（MIT）。
 - [tests/fixtures/c2pa_test_ca.jpg](tests/fixtures/c2pa_test_ca.jpg) 来源于 [contentauth/c2pa-rs](https://github.com/contentauth/c2pa-rs)（Apache-2.0 OR MIT 公开测试样图）。

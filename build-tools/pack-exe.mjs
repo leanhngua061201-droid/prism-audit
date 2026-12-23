@@ -192,6 +192,7 @@ const seaConfig = {
     'report-export.js': 'web/report-export.js',
     'favicon.ico': 'web/favicon.ico',
     'trust-lists.json': 'src/image/trust-lists.json',
+    'one-token-refs.json': 'src/data/one-token-refs.json',
   },
 };
 fs.writeFileSync(seaConfigPath, JSON.stringify(seaConfig, null, 2));
@@ -220,9 +221,9 @@ if (PLATFORM === 'win32') {
         'CompanyName',
         'PrismAudit Clean-Room Studio',
         '--set-file-version',
-        '1.2.3.0',
+        '1.3.0.0',
         '--set-product-version',
-        '1.2.3.0',
+        '1.3.0.0',
       ],
       { stdio: 'inherit' },
     );

@@ -160,6 +160,7 @@ export async function runProbeOnlyPipeline(
     contextLengths?: number[];
     cacheRounds?: number;
     dnaRounds?: number;
+    fpPreset?: 'quick' | 'standard';
     timeoutMs?: number;
   },
   signal: AbortSignal,
@@ -201,6 +202,7 @@ export async function runProbeOnlyPipeline(
     contextLengths: input.contextLengths,
     cacheRounds: input.cacheRounds,
     dnaRounds: input.dnaRounds,
+    fpPreset: input.fpPreset,
     onProgress: (detail) => hub.emit(input.jobId, 'progress', { slug: check.slug, detail }, secrets),
   });
   hub.emit(input.jobId, 'check_done', { index: 0, total: 1, check: report }, secrets);

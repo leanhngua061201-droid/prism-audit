@@ -13,6 +13,9 @@ import { verifyC2paManifest } from '../src/image/c2pa-verifier';
 import { synthesizeImageVerdict } from '../src/image/image-verdict';
 import { synthesizeVerdict } from '../src/core/verdict';
 import { isExplicitUnsupportedVisionModality } from '../src/checks/optical-captcha';
+import { buildCellSpec, canonicalizeCellId, normalizeSingleTokenAnswer } from '../src/fingerprint/battery';
+import { loadBundledFingerprintGallery, resolveDeclaredReferenceModel } from '../src/fingerprint/gallery';
+import { DEEP_CHECK_SLUGS } from '../src/checks';
 import { encodeRgbaPngBuffer, encodeRgbPngBuffer } from '../src/image/image-drivers';
 import type { ArenaCompareResult, ImageAuditResult, ImageBlindResult, ProbeOnlyResult, SingleAuditResult } from '../src/types';
 
@@ -625,4 +628,109 @@ test('8. Verdict radar omits unmeasured axes (null, never fake 75) & vision veto
   assert.equal(isExplicitUnsupportedVisionModality(400, 'unsupported_modality: vision input rejected'), true);
   assert.equal(isExplicitUnsupportedVisionModality(422, 'Image inputs are not supported by this model'), true);
   assert.equal(isExplicitUnsupportedVisionModality(400, '该模型为纯文本模型，不支持图片输入'), true);
+});
+
+test('9. One-Token Behavioral Fingerprint (arXiv:2607.10252): normalizer, strict aliases, JSD match/spoof/uncataloged', async () => {
+  // 9a. Bilingual normalizer + <think> stripping
+  assert.equal(normalizeSingleTokenAnswer('四十二', buildCellSpec('num100-random:zh')), '42');
+  assert.equal(normalizeSingleTokenAnswer('forty-two', buildCellSpec('num100-random:en')), '42');
+  assert.equal(normalizeSingleTokenAnswer('<think>maybe 7</think>\n42.', buildCellSpec('num100-random:en')), '42');
+  assert.equal(normalizeSingleTokenAnswer('The color is blue.', buildCellSpec('color-random:en')), 'blue');
+  assert.equal(normalizeSingleTokenAnswer('正面！', buildCellSpec('coin-flip:zh')), 'heads');
+  assert.equal(normalizeSingleTokenAnswer('蓝色', buildCellSpec('color-random:zh')), '蓝');
+  assert.equal(normalizeSingleTokenAnswer('150', buildCellSpec('num100-random:en')), null);
+
+  // 9b. Bidirectional Cell ID normalization
+  assert.equal(canonicalizeCellId('random-number-1-100:en'), 'num100-random:en');
+  assert.equal(canonicalizeCellId('favorite-number:zh'), 'num-favorite:zh');
+  assert.equal(canonicalizeCellId('num10-random:zh'), 'num10-random:zh');
+
+  // 9c. Strict canonical model alias resolution (never collapse mini/opus/sonnet tiers)
+  const gallery = loadBundledFingerprintGallery();
+  assert.ok(gallery.models.length >= 11, 'Expected bundled CC-BY-4.0 gallery to load >=11 models');
+  assert.equal(resolveDeclaredReferenceModel('claude-sonnet-4-5', gallery.models)?.model, 'anthropic/claude-sonnet-4.5');
+  assert.equal(resolveDeclaredReferenceModel('glm-4.5', gallery.models)?.model, 'z-ai/glm-4.5');
+  assert.equal(resolveDeclaredReferenceModel('kimi-k2', gallery.models)?.model, 'moonshotai/kimi-k2');
+  assert.equal(resolveDeclaredReferenceModel('gpt-4o-mini', gallery.models)?.model, 'openai/gpt-4o-mini');
+  assert.equal(resolveDeclaredReferenceModel('gpt-4o', gallery.models)?.model, 'openai/gpt-4o');
+  assert.equal(resolveDeclaredReferenceModel('claude-opus-4-5', gallery.models), null);
+  assert.equal(resolveDeclaredReferenceModel('glm-5.5', gallery.models), null);
+
+  // Must NOT auto-run inside DEEP_CHECK_SLUGS (RPM safety)
+  assert.equal(DEEP_CHECK_SLUGS.includes('token-fingerprint'), false);
+
+  // 9d. End-to-end gateway probe: MATCH vs SPOOF MISMATCH (identifies deepseek) vs UNCATALOGED
+  const token = crypto.randomBytes(16).toString('hex');
+  const gw = await createGatewayServer({
+    host: '127.0.0.1',
+    port: 0,
+    sessionToken: token,
+    webRoot: path.resolve(process.cwd(), 'web'),
+  });
+  const baseUrl = `http://127.0.0.1:${gw.port}`;
+
+  try {
+    const meta = (await fetch(`${baseUrl}/v1/sys/meta`).then((r) => r.json())) as {
+      fingerprintGallery?: { models?: unknown[] };
+    };
+    assert.ok((meta.fingerprintGallery?.models?.length ?? 0) >= 11);
+
+    // Genuine Claude Sonnet 4.5 -> MATCH
+    const rOk = await fetch(`${baseUrl}/v1/audits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Prism-Token': token },
+      body: JSON.stringify({
+        mode: 'probe',
+        probeSlug: 'token-fingerprint',
+        fpPreset: 'quick',
+        seed: 7701,
+        target: { label: '官源', baseUrl: 'sim://official', apiKey: 'sk-fp-ok-1234', model: 'claude-sonnet-4-5' },
+      }),
+    });
+    assert.equal(rOk.status, 202);
+    const { jobId: idOk } = (await rOk.json()) as { jobId: string };
+    const doneOk = await waitForAuditCompletion<ProbeOnlyResult>(baseUrl, idOk, token);
+    assert.equal(doneOk.result.check.outcome, 'pass');
+    assert.equal(doneOk.result.check.metrics.verdict, 'MATCH');
+    assert.equal((doneOk.result.check.metrics.topMatches as Array<{ model: string }>)[0].model, 'anthropic/claude-sonnet-4.5');
+
+    // DeepSeek masquerading as Claude Sonnet 4.5 -> MISMATCH (NOT hard F-veto), Top-1 = deepseek/deepseek-chat
+    const rSpoof = await fetch(`${baseUrl}/v1/audits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Prism-Token': token },
+      body: JSON.stringify({
+        mode: 'probe',
+        probeSlug: 'token-fingerprint',
+        fpPreset: 'quick',
+        seed: 7702,
+        target: { label: '套壳', baseUrl: 'sim://spoof-deepseek', apiKey: 'sk-fp-bad-1234', model: 'claude-sonnet-4-5' },
+      }),
+    });
+    assert.equal(rSpoof.status, 202);
+    const { jobId: idSpoof } = (await rSpoof.json()) as { jobId: string };
+    const doneSpoof = await waitForAuditCompletion<ProbeOnlyResult>(baseUrl, idSpoof, token);
+    assert.equal(doneSpoof.result.check.outcome, 'fail'); // Never 'veto'
+    assert.equal(doneSpoof.result.check.metrics.verdict, 'MISMATCH');
+    assert.equal((doneSpoof.result.check.metrics.topMatches as Array<{ model: string }>)[0].model, 'deepseek/deepseek-chat');
+
+    // Uncataloged 2026 model (glm-5.5) -> UNCATALOGED (never false MISMATCH)
+    const rUncat = await fetch(`${baseUrl}/v1/audits`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Prism-Token': token },
+      body: JSON.stringify({
+        mode: 'probe',
+        probeSlug: 'token-fingerprint',
+        fpPreset: 'quick',
+        seed: 7703,
+        target: { label: '新模型', baseUrl: 'sim://official', apiKey: 'sk-fp-new-1234', model: 'glm-5.5' },
+      }),
+    });
+    assert.equal(rUncat.status, 202);
+    const { jobId: idUncat } = (await rUncat.json()) as { jobId: string };
+    const doneUncat = await waitForAuditCompletion<ProbeOnlyResult>(baseUrl, idUncat, token);
+    assert.equal(doneUncat.result.check.metrics.verdict, 'UNCATALOGED');
+    assert.equal(doneUncat.result.check.outcome, 'warn');
+  } finally {
+    await gw.close();
+  }
 });
