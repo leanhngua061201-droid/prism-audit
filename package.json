@@ -1,6 +1,6 @@
 {
   "name": "prism-audit",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "license": "MIT",
   "homepage": "https://github.com/leanhngua061201-droid/prism-audit#readme",
   "repository": {
@@ -31,6 +31,7 @@
     "bundle": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node24 --external:node:sea --outfile=build/prism-audit.cjs",
     "dev": "npm run bundle && node build/prism-audit.cjs",
     "test": "esbuild tests/prism.test.ts --bundle --platform=node --format=cjs --target=node24 --external:node:sea --outfile=build/prism.test.cjs && node --test build/prism.test.cjs",
+    "pack": "node build-tools/pack-exe.mjs",
     "pack:exe": "node build-tools/pack-exe.mjs"
   },
   "devDependencies": {

@@ -26,7 +26,7 @@ Third-party LLM & image-generation API relays frequently engage in opaque cost-c
 **PrismAudit** combines **zero-dependency cryptographic verification** with **everyday real-work auditing and long-term relay reputation tracking**:
 - **Pure-TypeScript, Zero Runtime Dependencies**: built-in PNG/JPEG/WebP binary parser, RFC 8949 CBOR decoder, ISO/IEC 19566-5 JUMBF extractor (including multi-segment JPEG XT `APP11` >64 KB), and Node 24 native `COSE_Sign1` + X.509 certificate chain + RFC 3161 TSA verification.
 - **Independent Multi-Axis Verdicts**: separates Authenticity Grade (with Hard Veto gates) from Usability Fitness, never conflates "missing credentials" with "forged", and never overclaims an exact sub-model when C2PA only certifies a model family.
-- **Single-File Portable Binary & Bilingual UI (`EN / 中文`)**: compiled via `esbuild` + Node 24 `node:sea` into a single `PrismAudit-win-x64.exe` with 100% offline C2PA verification and RAM-only API keys.
+- **Single-File Portable Binaries & Bilingual UI (`EN / 中文`)**: compiled via `esbuild` + Node 24 `node:sea` for **Windows (`x64`)**, **macOS (`Apple Silicon`)**, and **Linux (`x64`)**, with 100% offline C2PA verification and RAM-only API keys.
 
 ---
 
@@ -76,8 +76,17 @@ Third-party LLM & image-generation API relays frequently engage in opaque cost-c
 
 ## Quick Start
 
-### Option A: Download Standalone Windows Binary (No Node.js Required)
-Download the latest **`PrismAudit-win-x64.exe`** built transparently by GitHub Actions from [Releases](https://github.com/leanhngua061201-droid/prism-audit/releases) (verify with `SHA256SUMS.txt`). Double-click to launch the local console in your browser, and click `EN / 中文` in the top-right bar anytime to switch UI language.
+### Option A: Download Standalone Binary (Windows / macOS / Linux — No Node.js Required)
+
+Download the pre-built single-file binary compiled transparently by GitHub Actions from [Releases](https://github.com/leanhngua061201-droid/prism-audit/releases) (verify with `SHA256SUMS.txt`):
+
+| Platform | Binary | Run Command |
+| :--- | :--- | :--- |
+| **Windows (x64)** | `PrismAudit-win-x64.exe` | Double-click to open the local console |
+| **macOS (Apple Silicon)** | `PrismAudit-macos-arm64` | `chmod +x ./PrismAudit-macos-arm64 && ./PrismAudit-macos-arm64` *(if Gatekeeper warns, run `xattr -d com.apple.quarantine ./PrismAudit-macos-arm64`)* |
+| **Linux (x64)** | `PrismAudit-linux-x64` | `chmod +x ./PrismAudit-linux-x64 && ./PrismAudit-linux-x64` |
+
+Click `EN / 中文` in the top-right bar anytime to switch UI language.
 
 ### Option B: Run or Build from Source (Node.js 24+)
 
@@ -93,8 +102,8 @@ npm test
 # Launch local console (listens on 127.0.0.1 only)
 npm run dev
 
-# Build single-file executable -> dist/PrismAudit-win-x64.exe
-npm run pack:exe
+# Build single-file binary for current OS (win-x64 / macos-arm64 / linux-x64)
+npm run pack
 ```
 
 > Optional local vendor PNG fixture regression: `PRISM_C2PA_FIXTURES_DIR=/path/to/samples npm test`.
@@ -107,6 +116,7 @@ npm run pack:exe
 - **Zero Key Persistence**: API keys exist strictly in single-job closure memory and are scrubbed from all logs, SSE streams, local dossiers, baselines, and exported reports.
 - **SSRF Guard**: blocks cloud metadata endpoints (e.g. `169.254.169.254`) and guards private network ranges.
 - **Honest Provenance Boundaries**: official C2PA credentials typically certify the vendor/model family (`family-only`) rather than exact sub-model identifiers; PrismAudit explicitly reports this scope without overclaiming.
+- See [SECURITY.md](SECURITY.md) for our vulnerability disclosure policy and local threat model.
 
 ---
 

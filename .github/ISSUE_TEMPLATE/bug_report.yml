@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a bug in PrismAudit (LLM probes, C2PA verification, UI, or standalone binary)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug! **Never paste real API keys, tokens, or private relay URLs.**
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform & Launch Mode
+      options:
+        - Windows standalone (PrismAudit-win-x64.exe)
+        - macOS Apple Silicon standalone (PrismAudit-macos-arm64)
+        - Linux x64 standalone (PrismAudit-linux-x64)
+        - Source build (Node.js 24+)
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: PrismAudit Version
+      placeholder: e.g. v1.2.2
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - LLM Forensic Probes (10-probe audit / Arena)
+        - Image Forensics (C2PA / Binary / Transparency / Edits)
+        - Batch Offline Scanner / Relay Dossier
+        - Web UI / i18n
+        - Packaging / CLI / Server
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps & Sanitized Logs
+      description: Include steps to reproduce or exported sanitized JSON snippets (scrub all keys/domains).

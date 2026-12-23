@@ -1,0 +1,31 @@
+name: Add / Update C2PA Vendor Trust Root
+description: Request adding an official C2PA Signer CA or TSA Root certificate to trust-lists.json
+title: "[C2PA Trust Root]: "
+labels: ["enhancement", "c2pa"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        PrismAudit only bundles publicly verifiable official C2PA Conformance Program / vendor root certificates.
+
+  - type: input
+    id: vendor
+    attributes:
+      label: Vendor / Authority Name
+      placeholder: e.g. OpenAI / Google LLC / Adobe / Black Forest Labs
+    validations:
+      required: true
+
+  - type: input
+    id: source_url
+    attributes:
+      label: Official Public Trust List or Root Certificate URL
+      placeholder: https://github.com/c2pa-org/conformance-public/...
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Sample Verification Output (Optional)
+      description: Paste the sanitized C2PA certificate subject/issuer/SPKI fingerprint reported by PrismAudit (`UNKNOWN_TRUST_ROOT`).

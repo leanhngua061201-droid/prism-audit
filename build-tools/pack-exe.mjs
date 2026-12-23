@@ -7,7 +7,18 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const BUILD_DIR = path.join(ROOT, 'build');
 const DIST_DIR = path.join(ROOT, 'dist');
 const WEB_DIR = path.join(ROOT, 'web');
-const EXE_PATH = path.join(DIST_DIR, 'PrismAudit-win-x64.exe');
+
+const PLATFORM = process.platform;
+const ARCH = process.arch;
+
+function resolveOutputBinaryName() {
+  if (PLATFORM === 'win32') return `PrismAudit-win-${ARCH}.exe`;
+  if (PLATFORM === 'darwin') return `PrismAudit-macos-${ARCH}`;
+  return `PrismAudit-${PLATFORM}-${ARCH}`;
+}
+
+const BIN_NAME = resolveOutputBinaryName();
+const BIN_PATH = path.join(DIST_DIR, BIN_NAME);
 
 fs.mkdirSync(BUILD_DIR, { recursive: true });
 fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -123,6 +134,9 @@ function wrapPngAsIco(pngBuf, size = 64) {
 }
 
 function findRceditBinary() {
+  if (PLATFORM !== 'win32') return null;
+  const localMod = path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
+  if (fs.existsSync(localMod)) return localMod;
   const localCache = path.join(process.env.LOCALAPPDATA || '', 'npm-cache', '_npx');
   if (fs.existsSync(localCache)) {
     for (const dir of fs.readdirSync(localCache)) {
@@ -130,25 +144,26 @@ function findRceditBinary() {
       if (fs.existsSync(candidate)) return candidate;
     }
   }
-  const localMod = path.join(ROOT, 'node_modules', 'rcedit', 'bin', 'rcedit-x64.exe');
-  if (fs.existsSync(localMod)) return localMod;
   return null;
 }
 
-function runCmd(args, cwd = ROOT) {
-  const comspec = process.env.ComSpec || 'cmd.exe';
-  execFileSync(comspec, ['/d', '/s', '/c', ...args], { cwd, stdio: 'inherit' });
+function runCmd(cmd, args, cwd = ROOT) {
+  if (PLATFORM === 'win32') {
+    const comspec = process.env.ComSpec || 'cmd.exe';
+    execFileSync(comspec, ['/d', '/s', '/c', cmd, ...args], { cwd, stdio: 'inherit' });
+  } else {
+    execFileSync(cmd, args, { cwd, stdio: 'inherit' });
+  }
 }
 
-console.log('[1/6] Generating Cobalt Prism icon (.ico)...');
+console.log(`[1/6] Generating Cobalt Prism icon (.ico) for target ${PLATFORM}/${ARCH}...`);
 const icoBuf = wrapPngAsIco(makeCobaltPrismPng(64), 64);
 const icoPath = path.join(BUILD_DIR, 'prism-icon.ico');
 fs.writeFileSync(icoPath, icoBuf);
 fs.writeFileSync(path.join(WEB_DIR, 'favicon.ico'), icoBuf);
 
 console.log('[2/6] Bundling TypeScript backend with standard esbuild...');
-runCmd([
-  'npx',
+runCmd('npx', [
   '--no-install',
   'esbuild',
   'src/main.ts',
@@ -182,49 +197,67 @@ const seaConfig = {
 fs.writeFileSync(seaConfigPath, JSON.stringify(seaConfig, null, 2));
 execFileSync(process.execPath, ['--experimental-sea-config', seaConfigPath], { cwd: ROOT, stdio: 'inherit' });
 
-console.log('[4/6] Copying Node 24 runtime to dist/PrismAudit-win-x64.exe...');
-fs.copyFileSync(process.execPath, EXE_PATH);
+console.log(`[4/6] Copying Node 24 runtime to dist/${BIN_NAME}...`);
+fs.copyFileSync(process.execPath, BIN_PATH);
 
-console.log('[5/6] Applying Cobalt Prism icon and Windows PE metadata via rcedit...');
-const rceditBin = findRceditBinary();
-if (rceditBin) {
-  execFileSync(
-    rceditBin,
-    [
-      EXE_PATH,
-      '--set-icon',
-      icoPath,
-      '--set-version-string',
-      'ProductName',
-      'PrismAudit',
-      '--set-version-string',
-      'FileDescription',
-      '棱镜验真 · PrismAudit LLM Forensic Auditor',
-      '--set-version-string',
-      'CompanyName',
-      'PrismAudit Clean-Room Studio',
-      '--set-file-version',
-      '1.2.1.0',
-      '--set-product-version',
-      '1.2.1.0',
-    ],
-    { stdio: 'inherit' },
-  );
+console.log('[5/6] Applying platform metadata / signature prep...');
+if (PLATFORM === 'win32') {
+  const rceditBin = findRceditBinary();
+  if (rceditBin) {
+    execFileSync(
+      rceditBin,
+      [
+        BIN_PATH,
+        '--set-icon',
+        icoPath,
+        '--set-version-string',
+        'ProductName',
+        'PrismAudit',
+        '--set-version-string',
+        'FileDescription',
+        'PrismAudit — LLM & Image API Relay Forensic Auditor',
+        '--set-version-string',
+        'CompanyName',
+        'PrismAudit Clean-Room Studio',
+        '--set-file-version',
+        '1.2.2.0',
+        '--set-product-version',
+        '1.2.2.0',
+      ],
+      { stdio: 'inherit' },
+    );
+  } else {
+    console.warn('Warning: rcedit-x64.exe not found; skipping custom Windows PE icon.');
+  }
+} else if (PLATFORM === 'darwin') {
+  fs.chmodSync(BIN_PATH, 0o755);
+  execFileSync('codesign', ['--remove-signature', BIN_PATH], { stdio: 'inherit' });
 } else {
-  console.warn('Warning: rcedit-x64.exe not found in local npx cache; skipping custom PE icon.');
+  fs.chmodSync(BIN_PATH, 0o755);
 }
 
 console.log('[6/6] Injecting SEA payload via postject...');
-runCmd([
-  'npx',
+const postjectArgs = [
   '--yes',
   'postject',
-  EXE_PATH,
+  BIN_PATH,
   'NODE_SEA_BLOB',
   blobPath,
   '--sentinel-fuse',
   'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
-]);
+];
+if (PLATFORM === 'darwin') {
+  postjectArgs.push('--macho-segment-name', 'NODE_SEA');
+}
+runCmd('npx', postjectArgs);
 
-const stat = fs.statSync(EXE_PATH);
-console.log(`\nDone! Built standalone binary: ${EXE_PATH} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)\n`);
+if (PLATFORM === 'darwin') {
+  console.log('Re-signing macOS Mach-O binary with ad-hoc signature...');
+  execFileSync('codesign', ['--sign', '-', BIN_PATH], { stdio: 'inherit' });
+  fs.chmodSync(BIN_PATH, 0o755);
+} else if (PLATFORM !== 'win32') {
+  fs.chmodSync(BIN_PATH, 0o755);
+}
+
+const stat = fs.statSync(BIN_PATH);
+console.log(`\nDone! Built standalone binary: ${BIN_PATH} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)\n`);

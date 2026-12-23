@@ -1,0 +1,28 @@
+name: New API Dialect / Model Support
+description: Request support for a new LLM or image-generation API protocol dialect
+title: "[Dialect]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Provider / Protocol Dialect
+      placeholder: e.g. AWS Bedrock / Vertex AI / xAI Images / Flux API
+    validations:
+      required: true
+
+  - type: input
+    id: docs_url
+    attributes:
+      label: Official API Reference URL
+      placeholder: https://docs.example.com/api
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Protocol Details
+      description: Mention request/response format differences, streaming/SSE framing, reasoning signature fields, or image response format.
+    validations:
+      required: true

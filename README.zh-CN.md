@@ -23,7 +23,7 @@
 **PrismAudit（棱镜验真）** 将「单次密码学取证」与「日常真实业务抽检 + 渠道长期信誉档案」合一：
 - **零外部运行时依赖**：纯 TypeScript 实现 PNG/JPEG/WebP 二进制解包、RFC 8949 CBOR、ISO/IEC 19566-5 JUMBF、Node 24 原生 `COSE_Sign1` + X.509 证书链 + RFC 3161 TSA 时间戳核验。
 - **双轨独立裁定（拒绝单一黑箱总分误杀）**：真伪凭证 / 完整性 / 型号特指度 / 指令履约独立定级，不把「缺少凭证」直接冤判为「伪造」，也不把「官方系列签章」夸大为「精确子型号证实」。
-- **单文件离线运行 + 中英双语界面 (`中文 / EN`)**：基于 `esbuild` + Node 24 原生 `node:sea` 打包为单个 `PrismAudit-win-x64.exe`，离线验签零外网、API Key 零落盘。
+- **三平台单文件离线运行 + 中英双语界面 (`中文 / EN`)**：基于 `esbuild` + Node 24 原生 `node:sea` 自动打包 **Windows (`x64`) / macOS (`Apple Silicon`) / Linux (`x64`)** 单文件可执行程序，离线验签零外网、API Key 零落盘。
 
 ---
 
@@ -72,8 +72,15 @@
 
 ## 快速开始
 
-### 方式 A：直接下载单文件版（Windows）
-前往 [Releases](https://github.com/leanhngua061201-droid/prism-audit/releases) 页面下载由 GitHub Actions 公开透明构建的最新 **`PrismAudit-win-x64.exe`**（可对照 `SHA256SUMS.txt` 校验完整性），双击即可在本地浏览器打开控制台，无需安装 Node.js。
+### 方式 A：直接下载三平台单文件版（无需安装 Node.js）
+
+前往 [Releases](https://github.com/leanhngua061201-droid/prism-audit/releases) 页面下载由 GitHub Actions 公开透明构建的对应平台单文件（可对照 `SHA256SUMS.txt` 校验完整性）：
+
+| 平台 | 文件名 | 启动方式 |
+| :--- | :--- | :--- |
+| **Windows (x64)** | `PrismAudit-win-x64.exe` | 双击直接打开本地浏览器控制台 |
+| **macOS (Apple Silicon)** | `PrismAudit-macos-arm64` | `chmod +x ./PrismAudit-macos-arm64 && ./PrismAudit-macos-arm64`（若 Gatekeeper 拦阻可先 `xattr -d com.apple.quarantine ./PrismAudit-macos-arm64`） |
+| **Linux (x64)** | `PrismAudit-linux-x64` | `chmod +x ./PrismAudit-linux-x64 && ./PrismAudit-linux-x64` |
 
 ### 方式 B：从源码运行与打包（Node.js 24+）
 
@@ -89,8 +96,8 @@ npm test
 # 本地开发运行（监听 127.0.0.1，自动打开控制台）
 npm run dev
 
-# 打包 Windows 单文件可执行程序 dist/PrismAudit-win-x64.exe
-npm run pack:exe
+# 为当前系统打包单文件可执行程序（win-x64 / macos-arm64 / linux-x64）
+npm run pack
 ```
 
 > 若本地有额外真实厂商 C2PA 原图样本，可通过环境变量 `PRISM_C2PA_FIXTURES_DIR=/path/to/samples npm test` 触发扩展回归测试。
@@ -103,6 +110,7 @@ npm run pack:exe
 - **密钥零落盘**：API Key 仅存活于单次审计任务闭包内存，所有日志、SSE 事件流、本地信誉档案、导出 JSON/HTML/CSV 均自动递归脱敏。
 - **SSRF 防护**：拦截云元数据网段（如 `169.254.169.254`），默认保护内网地址不被意外探测。
 - **证据边界诚实原则**：C2PA 官方凭证目前通常仅签发至厂商/模型系列（`family-only`），PrismAudit 会如实标注「系列已证实，精确子型号未由凭证独立证实」，绝不过度推断。
+- 漏洞披露与本地安全边界详阅 [SECURITY.md](SECURITY.md)。
 
 ---
 
