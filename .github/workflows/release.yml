@@ -20,7 +20,7 @@ jobs:
             os: windows-latest
             binary: PrismAudit-win-x64.exe
           - target: macos-arm64
-            os: macos-14
+            os: macos-latest
             binary: PrismAudit-macos-arm64
           - target: linux-x64
             os: ubuntu-latest
