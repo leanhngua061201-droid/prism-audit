@@ -199,12 +199,12 @@ export interface CheckReport {
 }
 
 export interface RadarAxes {
-  protocol: number;
-  tokenizer: number;
-  reasoning: number;
-  effort: number;
-  context: number;
-  telemetry: number;
+  protocol: number | null;
+  tokenizer: number | null;
+  reasoning: number | null;
+  effort: number | null;
+  context: number | null;
+  telemetry: number | null;
 }
 
 export interface VerdictBundle {

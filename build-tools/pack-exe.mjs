@@ -220,9 +220,9 @@ if (PLATFORM === 'win32') {
         'CompanyName',
         'PrismAudit Clean-Room Studio',
         '--set-file-version',
-        '1.2.2.0',
+        '1.2.3.0',
         '--set-product-version',
-        '1.2.2.0',
+        '1.2.3.0',
       ],
       { stdio: 'inherit' },
     );

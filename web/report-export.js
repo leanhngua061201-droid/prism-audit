@@ -99,13 +99,13 @@
 
   function drawRadarOnCanvas(ctx, cx, cy, radius, radar) {
     const labels = ['协议验签', '词表坐标', '动态推理', '思考弹性', '长文账本', '混流遥测'];
-    const values = [
-      radar.protocol ?? 0,
-      radar.tokenizer ?? 0,
-      radar.reasoning ?? 0,
-      radar.effort ?? 0,
-      radar.context ?? 0,
-      radar.telemetry ?? 0,
+    const rawValues = [
+      radar.protocol,
+      radar.tokenizer,
+      radar.reasoning,
+      radar.effort,
+      radar.context,
+      radar.telemetry,
     ];
     for (let ring = 1; ring <= 4; ring++) {
       const r = (radius * ring) / 4;
@@ -125,7 +125,8 @@
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const angle = -Math.PI / 2 + (i * Math.PI * 2) / 6;
-      const r = (radius * Math.max(8, values[i])) / 100;
+      const v = rawValues[i];
+      const r = typeof v === 'number' ? (radius * Math.max(8, v)) / 100 : 0;
       const x = cx + Math.cos(angle) * r;
       const y = cy + Math.sin(angle) * r;
       if (i === 0) ctx.moveTo(x, y);
@@ -138,14 +139,16 @@
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    ctx.fillStyle = '#1e293b';
     ctx.font = '600 13px "Segoe UI", "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     for (let i = 0; i < 6; i++) {
       const angle = -Math.PI / 2 + (i * Math.PI * 2) / 6;
       const x = cx + Math.cos(angle) * (radius + 26);
       const y = cy + Math.sin(angle) * (radius + 22);
-      ctx.fillText(`${labels[i]} ${values[i]}`, x, y);
+      const v = rawValues[i];
+      const measured = typeof v === 'number';
+      ctx.fillStyle = measured ? '#1e293b' : '#94a3b8';
+      ctx.fillText(`${labels[i]} ${measured ? v : '未测'}`, x, y);
     }
   }
 

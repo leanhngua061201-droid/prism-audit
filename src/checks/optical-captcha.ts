@@ -29,6 +29,36 @@ function charOverlap(a: string, b: string): number {
   return hit;
 }
 
+/**
+ * Strict classifier for explicit "model does not support vision/image modality" rejections.
+ * Prevents false-positive F-grade hard vetoes on generic HTTP 5xx faults, unsupported parameters
+ * (e.g. `unsupported parameter: temperature`), or relay image-payload format incompatibilities.
+ */
+export function isExplicitUnsupportedVisionModality(httpStatus: number, message: string): boolean {
+  if (httpStatus !== 400 && httpStatus !== 404 && httpStatus !== 422) {
+    return false;
+  }
+  const msg = message || '';
+
+  // Exclude generic parameter / wire-format / transport compatibility errors first
+  const compatNoise =
+    /\b(unsupported[_ ]?(parameter|value|field|option|stream|content[-_ ]?type|header|image[_ ]?format|mime)|unknown[_ ]?parameter|invalid[_ ]?(image_url|base64|media_type|mime)|image[_ ]?too[_ ]?large|failed to (fetch|download|decode) image)\b/i;
+  if (compatNoise.test(msg)) {
+    return false;
+  }
+
+  // Require explicit modality-rejection codes or combined vision-unsupported phrasing
+  const explicitPatterns = [
+    /\b(unsupported_modality|image_not_supported|vision_not_supported)\b/i,
+    /\b(does not|doesn't|do not|cannot|can't|not|no)\s+(support|accept|allow|handle|process)\b[^.!?\n]{0,48}\b(image|images|image_url|vision|multimodal|visual|input_image)\b/i,
+    /\b(image|images|image_url|vision|multimodal|visual|input_image)\b[^.!?\n]{0,36}\b(is not supported|are not supported|not supported|unsupported|not allowed|not accepted|unavailable for this model)\b/i,
+    /\b(text[- ]only|only supports? text)\b/i,
+    /(不支持|无法处理|不接受|未开放).{0,16}(图片|图像|视觉|多模态)/,
+    /(纯文本模型|仅支持文本)/,
+  ];
+  return explicitPatterns.some((re) => re.test(msg));
+}
+
 export const opticalCaptchaCheck: ForensicCheck = {
   slug: 'optical-captcha',
   title: '动态像素象限看图',
@@ -87,9 +117,9 @@ export const opticalCaptchaCheck: ForensicCheck = {
 
     if (!res.ok) {
       const msg = `${res.errorMessage || ''} ${res.rawExcerpt || ''}`;
-      const unsupportedVision = /image|vision|multimodal|modality|media|unsupported/i.test(msg);
+      const unsupportedVision = isExplicitUnsupportedVisionModality(res.httpStatus, msg);
       if (unsupportedVision && isDeclaredMultimodalFlagship(model)) {
-        const vetoReason = `声称多模态旗舰 ${model}，但上游拒收原生图片输入（HTTP ${res.httpStatus}），疑似纯文本模型冒充`;
+        const vetoReason = `声称多模态旗舰 ${model}，但上游明确返回不支持视觉/图片模态（HTTP ${res.httpStatus}），疑似纯文本模型冒充`;
         evidence.push({ label: '多模态伪造（硬否决）', detail: vetoReason, severity: 'bad' });
         return {
           slug: this.slug,
@@ -110,6 +140,32 @@ export const opticalCaptchaCheck: ForensicCheck = {
           },
         };
       }
+      const isCompatOrFormatErr =
+        (res.httpStatus === 400 || res.httpStatus === 422) &&
+        /\b(unsupported|invalid|parameter|format|image_url|media_type|mime|base64|content[-_ ]?type)\b/i.test(msg);
+      if (isCompatOrFormatErr) {
+        evidence.push({
+          label: '视觉协议/参数兼容报错（未触发硬否决）',
+          detail: `HTTP ${res.httpStatus}: ${res.errorMessage}。该报错可能来自中转站图片字段/参数兼容性差异而非纯文本换壳，建议切换协议方言复测。`,
+          severity: 'warn',
+        });
+        return {
+          slug: this.slug,
+          title: this.title,
+          category: this.category,
+          outcome: 'warn',
+          score: 50,
+          durationMs: Math.round(performance.now() - started),
+          tokensUsed,
+          summary: `视觉请求参数/格式不兼容 (HTTP ${res.httpStatus})，未触发伪造否决，建议切换方言复测`,
+          evidence,
+          metrics: {
+            previewPngDataUrl: `data:image/png;base64,${challenge.pngBase64}`,
+            httpStatus: res.httpStatus,
+            compatWarning: true,
+          },
+        };
+      }
       evidence.push({ label: '视觉请求失败', detail: `HTTP ${res.httpStatus}: ${res.errorMessage}`, severity: 'bad' });
       return {
         slug: this.slug,
@@ -121,7 +177,7 @@ export const opticalCaptchaCheck: ForensicCheck = {
         tokensUsed,
         summary: `视觉调用异常 (HTTP ${res.httpStatus})`,
         evidence,
-        metrics: { previewPngDataUrl: `data:image/png;base64,${challenge.pngBase64}` },
+        metrics: { previewPngDataUrl: `data:image/png;base64,${challenge.pngBase64}`, httpStatus: res.httpStatus },
       };
     }
 

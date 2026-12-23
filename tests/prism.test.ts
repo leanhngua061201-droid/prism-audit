@@ -11,6 +11,8 @@ import { scrubSecrets, validateEndpointUrl } from '../src/core/net-guard';
 import { computeCrc32, inspectImageBinary } from '../src/image/binary-inspector';
 import { verifyC2paManifest } from '../src/image/c2pa-verifier';
 import { synthesizeImageVerdict } from '../src/image/image-verdict';
+import { synthesizeVerdict } from '../src/core/verdict';
+import { isExplicitUnsupportedVisionModality } from '../src/checks/optical-captcha';
 import { encodeRgbaPngBuffer, encodeRgbPngBuffer } from '../src/image/image-drivers';
 import type { ArenaCompareResult, ImageAuditResult, ImageBlindResult, ProbeOnlyResult, SingleAuditResult } from '../src/types';
 
@@ -591,4 +593,36 @@ test('7. Image Forensics gateway: thrift 1-image, quality ladder, edit pass-thro
   } finally {
     await gw.close();
   }
+});
+
+test('8. Verdict radar omits unmeasured axes (null, never fake 75) & vision veto rejects compat false positives', () => {
+  // 8a. Quick-mode checks (no context-retention / cohort-telemetry / cache-endurance) -> unmeasured radar axes MUST be null
+  const quickVerdict = synthesizeVerdict(
+    [
+      { slug: 'crypto-handshake', title: 't', category: 'protocol', outcome: 'pass', score: 95, durationMs: 1, tokensUsed: 10, summary: 'ok', evidence: [], metrics: {} },
+      { slug: 'codec-ratio', title: 't', category: 'tokenizer', outcome: 'pass', score: 92, durationMs: 1, tokensUsed: 10, summary: 'ok', evidence: [], metrics: {} },
+      { slug: 'logic-forge', title: 't', category: 'reasoning', outcome: 'pass', score: 90, durationMs: 1, tokensUsed: 10, summary: 'ok', evidence: [], metrics: {} },
+    ],
+    'claude-sonnet-4-6',
+  );
+  assert.equal(quickVerdict.radar.protocol, 95);
+  assert.equal(quickVerdict.radar.tokenizer, 92);
+  assert.equal(quickVerdict.radar.reasoning, 90);
+  assert.equal(quickVerdict.radar.effort, null);
+  assert.equal(quickVerdict.radar.context, null);
+  assert.equal(quickVerdict.radar.telemetry, null);
+
+  // 8b. Vision modality veto classifier: generic compat/5xx errors must NOT trigger F-grade veto
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'unsupported parameter: temperature'), false);
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'unsupported value for stream_options'), false);
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'invalid image_url format: missing data prefix'), false);
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'unsupported image format: image/webp'), false);
+  assert.equal(isExplicitUnsupportedVisionModality(429, 'rate limit exceeded for image requests'), false);
+  assert.equal(isExplicitUnsupportedVisionModality(502, 'upstream media gateway error: image timeout'), false);
+
+  // 8c. Explicit model-lacks-vision-modality rejections on 4xx MUST trigger veto
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'This model does not support image_url / vision inputs'), true);
+  assert.equal(isExplicitUnsupportedVisionModality(400, 'unsupported_modality: vision input rejected'), true);
+  assert.equal(isExplicitUnsupportedVisionModality(422, 'Image inputs are not supported by this model'), true);
+  assert.equal(isExplicitUnsupportedVisionModality(400, '该模型为纯文本模型，不支持图片输入'), true);
 });

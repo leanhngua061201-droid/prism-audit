@@ -101,22 +101,32 @@
       .join('');
 
     const dataPts = axes
-      .map((ax, i) => pointAt(i, radar ? (radar[ax.key] ?? 0) : 0).map((n) => n.toFixed(1)).join(','))
+      .map((ax, i) => {
+        const raw = radar ? radar[ax.key] : null;
+        return pointAt(i, typeof raw === 'number' ? raw : 0).map((n) => n.toFixed(1)).join(',');
+      })
       .join(' ');
 
     const dots = axes
       .map((ax, i) => {
-        const val = radar ? (radar[ax.key] ?? 0) : 0;
-        const [x, y] = pointAt(i, val);
-        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#2563eb" stroke="#fff" stroke-width="1.5" />`;
+        const raw = radar ? radar[ax.key] : null;
+        const measured = typeof raw === 'number';
+        const [x, y] = pointAt(i, measured ? raw : 0);
+        if (measured) {
+          return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="#2563eb" stroke="#fff" stroke-width="1.5" />`;
+        }
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="var(--surface-card, #fff)" stroke="var(--ink-muted, #94a3b8)" stroke-width="1.5" stroke-dasharray="2 1" />`;
       })
       .join('');
 
     const labels = axes
       .map((ax, i) => {
-        const val = radar ? (radar[ax.key] ?? '--') : '--';
+        const raw = radar ? radar[ax.key] : undefined;
+        const val =
+          !radar ? '--' : typeof raw === 'number' ? String(raw) : I18N.t('未测', 'N/A');
+        const fill = radar && typeof raw !== 'number' ? 'var(--ink-muted)' : 'var(--ink-secondary)';
         const [x, y] = pointAt(i, 124);
-        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="var(--ink-secondary)" font-size="11.5" font-weight="600">${ax.label} ${val}</text>`;
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" fill="${fill}" font-size="11.5" font-weight="600">${ax.label} ${val}</text>`;
       })
       .join('');
 

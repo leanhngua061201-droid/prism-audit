@@ -1,5 +1,5 @@
 export const APP_TITLE = '棱镜验真 · PrismAudit';
-export const APP_VERSION = '1.2.2';
+export const APP_VERSION = '1.2.3';
 export const DEFAULT_PORT = 18520;
 export const MAX_PORT_SCAN = 25;
 export const DEFAULT_TIMEOUT_MS = 45_000;

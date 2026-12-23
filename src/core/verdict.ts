@@ -34,9 +34,9 @@ function weightedAverage(checks: CheckReport[], weights: Partial<Record<CheckSlu
   return Math.round(clamp(num / den, 0, 100));
 }
 
-function axisScore(checks: CheckReport[], slugs: CheckSlug[], fallback = 75): number {
+function axisScore(checks: CheckReport[], slugs: CheckSlug[]): number | null {
   const active = checks.filter((c) => slugs.includes(c.slug) && c.outcome !== 'skip');
-  if (active.length === 0) return fallback;
+  if (active.length === 0) return null;
   const avg = active.reduce((acc, c) => acc + c.score, 0) / active.length;
   return Math.round(clamp(avg, 0, 100));
 }
